@@ -32,7 +32,6 @@ import {
   barPrimaryCompactBtn,
 } from '../components/TopBar'
 import { LivePresence } from '../components/LivePresence'
-import { ensureTab, openExternal } from '../lib/desktop'
 import { Stage } from '../components/Stage'
 import {
   COMPONENT_DRAG_TYPE,
@@ -51,7 +50,6 @@ import { WorkingNow } from '../components/WorkingNow'
 import { MobilePanelTabs, SideRail } from '../components/SideRail'
 import { LayersPanel, LayersRailToggle } from '../components/LayersPanel'
 import { MobileGuestSheet } from '../components/MobileGuestSheet'
-import { useCanvasAppBanner } from '../lib/nativeApp'
 import { noteActiveDay } from '../lib/githubStar'
 import { Onboarding } from '../components/Onboarding'
 import { AccessBanner } from '../components/AccessBanner'
@@ -135,7 +133,7 @@ import { Textarea } from '../components/ui/textarea'
 import { Modal, ModalActions, ModalLede, ModalSource, ModalTitle } from '../components/ui/modal'
 import { createCenteredFrame } from '../lib/framePlacement'
 import { RULER_PX } from '../components/Rulers'
-import { NO_CANVAS, onViewCommand, syncViewMenu } from '../lib/viewMenu'
+import { onViewCommand } from '../lib/viewMenu'
 import { AGENTS_MIN, LAYERS_MIN, fitPanelWidths } from '../lib/panelWidths'
 import { loadCanvasFonts } from '../lib/customFonts'
 import { t as translate, useT } from '../lib/i18n'
@@ -270,7 +268,6 @@ export function CanvasPage({
   const isMobile = useIsMobile()
   const mobileGuest = guest && isMobile
   const [guestSheetExpanded, setGuestSheetExpanded] = useState(true)
-  useCanvasAppBanner(canvasId)
   const prototypeMode = useStore((s) => s.prototypeMode)
   const [panelWidths, setPanelWidths] = useState(readPanelWidths)
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth)
@@ -368,14 +365,6 @@ export function CanvasPage({
   const updateReady = useStore((s) => s.updateReady)
   const limitWall = useStore((s) => s.limitWall)
   const canvasNotFound = useStore((s) => s.canvasNotFound)
-
-  /* keep the desktop shell's tab label in step with the live canvas name.
-     The store's canvas briefly lags a navigation (the previous page's data
-     until this one's ws init lands), so only sync when it's really ours —
-     otherwise closing a tab re-adds it from its own stale state. */
-  useEffect(() => {
-    if (canvas?.id === canvasId) ensureTab(canvas.id, canvas.name)
-  }, [canvas, canvasId])
 
   /* back from checkout on the way to a component library: open the Components
      tab, whose panel holds the note and takes it from here */
@@ -677,8 +666,7 @@ export function CanvasPage({
       openShortcuts: () => setShortcutsOpen(true),
       goToFiles: () => navigate('/'),
       openDocs: () => {
-        /* the desktop shell drops window.open, so it hands the page to the system browser */
-        if (!openExternal(`${location.origin}/docs`)) window.open('/docs', '_blank', 'noopener,noreferrer')
+        window.open('/docs', '_blank', 'noopener,noreferrer')
       },
       contactSupport: () => void openSupportChat(),
       openFind: (mode) => setFind((open) => (open === 'replace' ? open : mode)),
@@ -794,7 +782,6 @@ export function CanvasPage({
   /* docked, the rulers sit on the stage's own edges inside the columns, so
      nothing steps in past them */
   const rulerInset = rulersShown && !docked ? RULER_PX : 0
-  const hasSelection = useStore((s) => s.selectedIds.length > 0)
 
   const fixedChrome = chromeLayout({
     layersOpen,
@@ -836,18 +823,6 @@ export function CanvasPage({
       }),
     [hideUiActive], // eslint-disable-line react-hooks/exhaustive-deps
   )
-  useEffect(() => {
-    syncViewMenu({
-      canvas: true,
-      rulers,
-      ui: !uiHidden,
-      uiToggle: hideUiActive,
-      layers: layersOpen,
-      agents: showActivity,
-      selection: hasSelection,
-    })
-  }, [rulers, uiHidden, hideUiActive, layersOpen, showActivity, hasSelection])
-  useEffect(() => () => syncViewMenu(NO_CANVAS), [])
   const chromeVars = {
     '--chrome-top': isMobile ? '0px' : `${(docked ? DOCKED_BAR_H : BAR_H) + rulerInset}px`,
     '--rail-left': `${chrome.toolRail + rulerInset}px`,

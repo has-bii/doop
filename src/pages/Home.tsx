@@ -16,7 +16,6 @@ import { AppRail, railLayout } from '../components/AppRail'
 import { ConnectModal } from '../components/ConnectModal'
 import { FramePreview, FrameThumb } from '../components/FramePreview'
 import { HomeHero } from '../components/HomeHero'
-import { IosAppPrompt } from '../components/NativeAppPromo'
 import { StarCard } from '../components/StarCard'
 import { SourcePicker } from '../components/ImportSources'
 import { importSources } from '../components/importSourceList'
@@ -25,7 +24,6 @@ import { Input } from '../components/ui/input'
 import { ShareModal } from '../components/ShareModal'
 import { CreateWorkspaceModal, MoveCanvasModal, UpgradeModal } from '../components/WorkspaceModals'
 import { posthog } from '../lib/posthog'
-import { closeTab, openCanvasTab, pruneTabs, renameTab } from '../lib/desktop'
 import { AvatarStack } from '../components/ui/avatar'
 import { EmptyState } from '../components/ui/empty-state'
 import { Button } from '../components/ui/button'
@@ -148,7 +146,7 @@ export function Home() {
     try {
       const canvas = await api.createCanvas('Untitled canvas', workspaceId)
       posthog.capture('canvas_created', { workspace: !!workspaceId })
-      open(canvas.id, canvas.name)
+      open(canvas.id)
     } catch (error) {
       const walled = paywalledWorkspace(error)
       if (walled) setUpgrade({ workspaceId: walled, reason: t('home.reasonAddCanvas') })
@@ -187,7 +185,7 @@ export function Home() {
           })
         }
       }
-      open(canvas.id, canvas.name)
+      open(canvas.id)
     } catch (error) {
       const walled = paywalledWorkspace(error)
       if (walled) setUpgrade({ workspaceId: walled, reason: t('home.reasonAddCanvas') })
@@ -236,7 +234,7 @@ export function Home() {
       const copy = await api.duplicateCanvas(canvas.id)
       posthog.capture('canvas_duplicated')
       reload()
-      open(copy.id, copy.name)
+      open(copy.id)
     } catch (error) {
       console.error(error)
       showToast(t('home.duplicateFailed'))
@@ -259,10 +257,8 @@ export function Home() {
     window.setTimeout(() => setToast(null), 2400)
   }
 
-  /* Figma-style in the desktop shell: the canvas gets its own tab and Home
-     stays put. In the browser it's a plain in-page navigation. */
-  function open(id: string, title?: string) {
-    if (!openCanvasTab(id, title)) navigate(`/c/${id}`)
+  function open(id: string) {
+    navigate(`/c/${id}`)
   }
 
   /* pings can start overlapping reloads; a response older than one already
@@ -279,9 +275,6 @@ export function Home() {
         if (seq < shown.current.canvases) return
         shown.current.canvases = seq
         setCanvases(list)
-        /* every fresh list is a chance to drop tabs for canvases that are
-           gone — deleted here, in another session, or by someone else */
-        pruneTabs(new Set(list.map((c) => c.id)))
       })
       .catch(console.error)
     api
@@ -447,7 +440,7 @@ export function Home() {
                 {canvases === null && [0, 1, 2, 3].map((i) => <Skeleton key={i} index={i} shape="tile" aspect="5/3" />)}
                 {visible.map((c) => (
                   <Tile key={c.id}>
-                    <Pressable onClick={() => open(c.id, c.name)}>
+                    <Pressable onClick={() => open(c.id)}>
                       <TileCover aspect="5/3">
                         <FramePreview frameId={c.previewFrameId} />
                         <AgentStack canvas={c} />
@@ -497,7 +490,7 @@ export function Home() {
                   >
                     <Pressable
                       className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 md:gap-[13px] md:px-3.5 md:py-[9px]"
-                      onClick={() => open(c.id, c.name)}
+                      onClick={() => open(c.id)}
                     >
                       <FrameThumb frameId={c.previewFrameId} />
                       <span className="min-w-0 flex-1 truncate text-body font-medium">{c.name}</span>
@@ -590,7 +583,6 @@ export function Home() {
           onRenamed={(id, name) => {
             setRenameCanvas(null)
             setCanvases((list) => list?.map((c) => (c.id === id ? { ...c, name } : c)) ?? list)
-            renameTab(id, name)
           }}
         />
       )}
@@ -627,7 +619,6 @@ export function Home() {
         }}
       />
       {toast && <Toast>{toast}</Toast>}
-      <IosAppPrompt />
       <StarCard />
     </DashLayout>
   )
@@ -638,8 +629,6 @@ function remove(id: string, done: () => void) {
     .deleteCanvas(id)
     .then(() => {
       posthog.capture('canvas_deleted')
-      /* a deleted canvas has no tab to come back to (desktop shell) */
-      closeTab(id, location.pathname)
     })
     .catch(console.error)
     .finally(done)

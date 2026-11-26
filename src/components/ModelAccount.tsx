@@ -1,6 +1,4 @@
 import { AppIcon } from './ui/brand-mark'
-import { LocalClaudeRow } from './LocalClaude'
-import { isDesktopShell } from '../lib/shell'
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api } from '../lib/api'
@@ -9,7 +7,6 @@ import type { RunnerProvider } from '../../shared/agentRunner'
 import { AvailableRow, ConnectionRow, FieldError, ConnectionSection, ModelSelect } from './ConnectionTable'
 import { CustomProviderForm } from './CustomProviderForm'
 import { isCustomProviderKind, type CustomProviderKind } from '../../shared/customProvider'
-import { useLocalAgent } from '../lib/localAgent'
 import { posthog } from '../lib/posthog'
 import { useStore } from '../lib/store'
 import { CodeBlock } from './ui/code-block'
@@ -193,9 +190,7 @@ interface Entry {
 
 export function ModelAccountPanel({ onChange }: { onChange?: () => void }) {
   const t = useT()
-  const desktop = isDesktopShell()
   const { view, refresh, set } = useModelAccounts()
-  const localState = useLocalAgent()
   const [showKey, setShowKey] = useState<false | Exclude<ModelAccountKind, 'chatgpt'>>(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -687,19 +682,6 @@ export function ModelAccountPanel({ onChange }: { onChange?: () => void }) {
   })
   const editing = customForm && customForm !== 'new' ? accountOf(customForm) : undefined
 
-  /* the Plan is connected when this desktop may run it */
-  /* in a browser the Plan is connected once it is on: work started here runs
-     on the person's desktop whenever it is online */
-  const planConnected = desktop
-    ? !!localState.native?.connected && !!localState.native.enabled
-    : !!localState.preference?.enabled
-  /* the Plan's own row tells the pane when it switched on or became default */
-  const planRowProps = {
-    isDefault: view.default === 'claude-local',
-    onMakeDefault: () => void makeDefault('claude-local'),
-    onChange: refresh,
-  }
-
   const entries: Entry[] = []
   if (view.chatgptEnabled !== false) {
     entries.push(
@@ -801,9 +783,6 @@ export function ModelAccountPanel({ onChange }: { onChange?: () => void }) {
       mark: <AppIcon brand="kimi" />,
       placeholder: t('models.kimiCodePlaceholder'),
     }),
-    /* the Plan's row decides for itself whether it is a row or a card; the
-       pane only needs to know which part it belongs in */
-    { connected: planConnected, node: <LocalClaudeRow key="claude-local" {...planRowProps} /> },
     keyRow({
       kind: 'anthropic-key',
       title: t('models.claudeKeyTitle'),

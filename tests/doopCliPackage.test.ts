@@ -14,6 +14,7 @@ const run = promisify(execFile)
 
 interface Manifest {
   name: string
+  private: boolean
   repository: { url: string }
   version: string
   bin: Record<string, string>
@@ -35,8 +36,8 @@ describe('the doop CLI package', () => {
     expect(own.version).toMatch(/^\d+\.\d+\.\d+$/)
     expect(manifest.dependencies).toBeUndefined()
     expect(manifest.engines.node).toBe('>=20')
-    /* npm's trusted publishing holds this against the repository of publish-cli.yml */
-    expect(manifest.repository.url).toBe('git+https://github.com/doop-design/doop.git')
+    expect(manifest.private).toBe(true)
+    expect(manifest.repository.url).toBe('git+https://github.com/has-bii/doop.git')
 
     const { stdout } = await run('npm', ['pack', '--dry-run', '--json'], { cwd: 'cli/dist' })
     const [packed] = JSON.parse(stdout) as [{ files: { path: string }[] }]

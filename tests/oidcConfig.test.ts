@@ -34,7 +34,6 @@ const OIDC_VARS = [
   'GITHUB_CLIENT_SECRET',
   'APPLE_CLIENT_ID',
   'APPLE_CLIENT_SECRET',
-  'APPLE_APP_BUNDLE_IDENTIFIER',
 ] as const
 
 /* whatever this shell exports for the providers must not leak into the cases */
@@ -153,7 +152,6 @@ describe('loginProvidersConfig', () => {
       microsoft: false,
       github: false,
       apple: false,
-      appleNative: false,
     })
   })
 
@@ -167,7 +165,6 @@ describe('loginProvidersConfig', () => {
       microsoft: false,
       github: false,
       apple: false,
-      appleNative: false,
     })
     expect(JSON.stringify(loginProvidersConfig())).not.toContain('g-secret')
   })
@@ -184,7 +181,6 @@ describe('loginProvidersConfig', () => {
       microsoft: false,
       github: false,
       apple: false,
-      appleNative: false,
     })
   })
 })
@@ -227,7 +223,6 @@ describe('loadMicrosoftConfig', () => {
       microsoft: true,
       github: false,
       apple: false,
-      appleNative: false,
     })
     expect(JSON.stringify(loginProvidersConfig())).not.toContain('m-secret')
   })
@@ -409,27 +404,13 @@ describe('loadAppleConfig', () => {
     },
   )
 
-  it('enables the native half on its own', () => {
-    stubEnv('APPLE_APP_BUNDLE_IDENTIFIER', 'design.doop.ios')
-
-    expect(loadAppleConfig()).toEqual({ web: null, appBundleIdentifier: 'design.doop.ios' })
-    expect(loginProvidersConfig()).toEqual({
-      enabled: false,
-      google: false,
-      microsoft: false,
-      github: false,
-      apple: false,
-      appleNative: true,
-    })
-  })
-
-  it('enables the web half on its own, never leaking the secret', () => {
+  it('enables browser sign-in without leaking the secret', () => {
     stubEnv('APPLE_CLIENT_ID', 'design.doop.web')
     stubEnv('APPLE_CLIENT_SECRET', 'a-secret')
 
     expect(loadAppleConfig()).toEqual({
-      web: { clientId: 'design.doop.web', clientSecret: 'a-secret' },
-      appBundleIdentifier: null,
+      clientId: 'design.doop.web',
+      clientSecret: 'a-secret',
     })
     expect(loginProvidersConfig()).toEqual({
       enabled: false,
@@ -437,16 +418,7 @@ describe('loadAppleConfig', () => {
       microsoft: false,
       github: false,
       apple: true,
-      appleNative: false,
     })
     expect(JSON.stringify(loginProvidersConfig())).not.toContain('a-secret')
-  })
-
-  it('combines both halves', () => {
-    stubEnv('APPLE_CLIENT_ID', 'design.doop.web')
-    stubEnv('APPLE_CLIENT_SECRET', 'a-secret')
-    stubEnv('APPLE_APP_BUNDLE_IDENTIFIER', 'design.doop.ios')
-
-    expect(loginProvidersConfig()).toMatchObject({ apple: true, appleNative: true })
   })
 })

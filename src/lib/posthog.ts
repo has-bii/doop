@@ -19,7 +19,6 @@ import 'posthog-js/dist/web-vitals'
 import 'posthog-js/dist/conversations'
 import posthog from 'posthog-js/dist/module.no-external'
 import { installFrameReplay } from './frameReplay'
-import { desktopPlatform, isDesktopShell, shellVersion } from './shell'
 
 const key = import.meta.env.VITE_POSTHOG_KEY
 /* Default to the same-origin relay (server/index.ts); VITE_POSTHOG_HOST is an
@@ -67,19 +66,6 @@ if (!key) {
     disable_session_recording: localStorage.getItem(NO_REPLAY_KEY) === '1',
     defaults: '2026-05-30',
   })
-
-  /* The desktop shell marks every page it loads (src/lib/shell.ts). Register
-     the shell version and platform as super properties so every event and
-     recording from the shell is segmentable in PostHog. The webview's
-     storage is isolated from the user's browsers, so the flag can never
-     leak onto ordinary web sessions. */
-  if (isDesktopShell()) {
-    posthog.register({
-      desktop_app: true,
-      desktop_app_version: shellVersion(),
-      desktop_app_platform: desktopPlatform(),
-    })
-  }
 }
 
 /** Call on every identify: stops replay for internal accounts, (re)starts it

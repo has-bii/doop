@@ -49,7 +49,7 @@ function LinearSettingsCard({ status, busy, setBusy, setStatus, requestDisconnec
     setBusy(true)
     setError(null)
     try {
-      if ((await connectIntegration('linear')) === 'browser') setBusy(false)
+      await connectIntegration('linear')
     } catch (error) {
       setError(
         error instanceof ApiError

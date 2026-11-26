@@ -9,24 +9,17 @@ without a shell.
 
 ## Install
 
-```bash
-npm install -g @doop-design/cli     # or: bun add -g @doop-design/cli, pnpm add -g @doop-design/cli
-doop --version
-```
-
-Or run it without installing, which suits CI: `npx @doop-design/cli <command>` (`bunx` works the same). It
-needs Node 20 or newer and has no dependencies.
-
-Every Doop server also serves the CLI it was built with, as one file. Use that for a self-hosted server that
-is older than the latest release, or where no registry is reachable:
+The CLI needs Node 20 or newer and has no dependencies. Download the build served by your Doop instance:
 
 ```bash
-curl -fsSL https://doop.design/cli/doop.mjs -o doop && chmod +x doop
-sudo mv doop /usr/local/bin/        # or anywhere on your PATH
+export DOOP_SERVER=https://your-doop
+curl -fsSL "$DOOP_SERVER/cli/doop.mjs" -o doop.mjs
+node doop.mjs --version
 ```
 
-For a self-hosted server, download from your own origin (`https://your-doop/cli/doop.mjs`) and point the CLI at
-it with `DOOP_SERVER`.
+To invoke it as `doop`, make the file executable and place it on your `PATH` as `doop`.
+From a checkout, `bun run build:cli` writes the same bundle to `public/cli/doop.mjs`.
+`bun run pack:cli` prepares a local npm-compatible package in `cli/dist/`.
 
 ## Sign in
 
@@ -174,11 +167,13 @@ doop call get_frame_screenshot frame_id=Wuszc9yhNj scale:=2
 
 ## In CI
 
+Download `doop.mjs` from your server as shown above and set `DOOP_SERVER` to that server before running these steps.
+
 ```yaml
-- run: npx @doop-design/cli tokens push tokens.json
+- run: node doop.mjs tokens push tokens.json
   env:
     DOOP_API_KEY: ${{ secrets.DOOP_API_KEY }}
-- run: npx @doop-design/cli export --all --format png -o public/designs
+- run: node doop.mjs export --all --format png -o public/designs
   env:
     DOOP_API_KEY: ${{ secrets.DOOP_API_KEY }}
 ```

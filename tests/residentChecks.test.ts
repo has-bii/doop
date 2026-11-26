@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type Anthropic from '@anthropic-ai/sdk'
 import type { AgentTask } from '../shared/types.ts'
-import type { LocalHarnessRequest } from '../server/localAgentRuns.ts'
-import type { LocalAgentResult } from '../shared/localAgent.ts'
+import type { HarnessRequest, HarnessResult } from '../server/harnessTypes.ts'
 import type { AgentTurnRequest } from '../server/agentModel.ts'
 
 /* What a resident run has to look at before it may finish (server/changeChecks.ts), on the
@@ -242,7 +241,7 @@ async function runCard(model: unknown): Promise<AgentTask> {
   return settled()!
 }
 
-const LIMIT: LocalAgentResult = { success: false, text: 'Reached maximum number of turns (200)', limitReached: true }
+const LIMIT: HarnessResult = { success: false, text: 'Reached maximum number of turns (200)', limitReached: true }
 
 describe('a run on the Claude Plan', () => {
   it.each([
@@ -256,13 +255,13 @@ describe('a run on the Claude Plan', () => {
       LIMIT,
     ],
     ['does not count a screenshot the limit cut off', () => [squareCorners(), shot(poolId)], /hit its limit/, LIMIT],
-  ])('%s', async (_name, script, failure, result: LocalAgentResult = { success: true, text: 'Done.' }) => {
+  ])('%s', async (_name, script, failure, result: HarnessResult = { success: true, text: 'Done.' }) => {
     const card = await runCard({
       provider: 'claude-local',
       label: 'Claude CLI (sonnet)',
       userId: OWNER,
       run: vi.fn(),
-      runHarness: vi.fn(async (req: LocalHarnessRequest) => {
+      runHarness: vi.fn(async (req: HarnessRequest) => {
         for (const block of script()) await req.execute(block)
         return result
       }),

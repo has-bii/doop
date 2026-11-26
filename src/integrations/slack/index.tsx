@@ -33,7 +33,7 @@ function SlackSettingsCard({ status, busy, setBusy, requestDisconnect }: Setting
     setBusy(true)
     setError(null)
     try {
-      if ((await connectIntegration('slack')) === 'browser') setBusy(false)
+      await connectIntegration('slack')
     } catch (error) {
       setError(
         error instanceof ApiError

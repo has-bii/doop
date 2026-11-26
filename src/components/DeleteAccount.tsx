@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { authClient } from '../lib/auth'
 import { posthog } from '../lib/posthog'
-import { isDesktopShell } from '../lib/shell'
 import { useT } from '../lib/i18n'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
@@ -24,7 +23,7 @@ async function accountHasPassword(): Promise<boolean> {
  *  page the way logging out does (the desktop shell opens on /auth). */
 function leaveDeletedAccount() {
   posthog.reset()
-  location.assign(isDesktopShell() ? '/auth' : '/')
+  location.assign('/')
 }
 
 /** The last card of Settings → Your account: deleting the account through

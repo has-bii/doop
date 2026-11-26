@@ -43,7 +43,6 @@ describe('GET /api/oidc-config', () => {
       microsoft: false,
       github: false,
       apple: false,
-      appleNative: false,
       emailPasswordSignup: true,
       ssoAutoRedirect: false,
     })
@@ -60,7 +59,6 @@ describe('GET /api/oidc-config', () => {
       microsoft: false,
       github: false,
       apple: false,
-      appleNative: false,
       emailPasswordSignup: true,
       ssoAutoRedirect: false,
     })

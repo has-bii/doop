@@ -142,8 +142,6 @@ const schema = {
   GITHUB_CLIENT_SECRET: str({ default: undefined }),
   APPLE_CLIENT_ID: str({ default: undefined }),
   APPLE_CLIENT_SECRET: str({ default: undefined }),
-  APPLE_APP_BUNDLE_IDENTIFIER: str({ default: undefined }),
-  APPLE_JWKS_URL: str({ default: 'https://appleid.apple.com/auth/keys' }),
 
   /* --------------------------------------------------------- email */
   SMTP_HOST: str({ default: undefined }),
@@ -330,12 +328,6 @@ const schema = {
   CANVAS_IDLE_MS: nonNegativeInt({ default: 10 * 60_000 }),
   SYNC_PAGE_INTERVAL_MS: nonNegativeInt({ default: 30_000 }),
   SYNC_FREEZE_MS: nonNegativeInt({ default: 15 * 60_000 }),
-
-  /* ------------------------------------------------------- iOS push */
-  DOOP_APNS_TEAM_ID: str({ default: undefined }),
-  DOOP_APNS_KEY_ID: str({ default: undefined }),
-  DOOP_APNS_PRIVATE_KEY: str({ default: undefined }),
-  DOOP_APNS_BUNDLE_ID: str({ default: 'design.doop.ios' }),
 }
 
 /** Every declared variable name, for the .env.example coverage test. */

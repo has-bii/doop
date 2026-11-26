@@ -57,13 +57,12 @@ describe.skipIf(!findBrowserPath())('shared canvas guest authentication', () => 
   }, 60_000)
   afterAll(() => server?.stop())
 
-  it('serves the native handoff in the initial HTML even for a desktop-mode iPad', async () => {
+  it('serves the browser canvas without a native app banner on an iPad', async () => {
     const response = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Safari/605.1.15' },
     })
-    expect(await response.text()).toContain(
-      `app-argument=doop://canvas/${url.split('/').pop()}?server=${encodeURIComponent(server.base)}`,
-    )
+    expect(response.status).toBe(200)
+    expect(await response.text()).not.toContain('apple-itunes-app')
   })
 
   it('keeps the entered fields and verification result across rotation, canvas shortcuts and a signed-out session check', async () => {

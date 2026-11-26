@@ -10,18 +10,7 @@
   "env": {
     "builtin": true
   },
-  "ignorePatterns": [
-    "dist/",
-    "node_modules/",
-    "desktop/src-tauri/target/",
-    "desktop/src-tauri-chromium/target/",
-    "public/figma-plugin/",
-    "public/cli/",
-    "cli/dist/",
-    "vscode-extension/out/",
-    "vscode-extension/dist/",
-    "storybook-static/"
-  ],
+  "ignorePatterns": ["dist/", "node_modules/", "public/figma-plugin/", "public/cli/", "cli/dist/", "storybook-static/"],
   "rules": {
     "constructor-super": "error",
     "for-direction": "error",
@@ -167,7 +156,7 @@
       }
     },
     {
-      "files": ["scripts/**/*.{js,mjs}", "ios/scripts/**/*.{js,mjs}"],
+      "files": ["scripts/**/*.{js,mjs}"],
       "globals": {
         "process": "readonly",
         "console": "readonly",

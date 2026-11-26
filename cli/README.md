@@ -5,10 +5,12 @@ and components on a Doop canvas become local files you edit with your own tools;
 written to disk.
 
 ```bash
-npm install -g @doop-design/cli     # or: bun add -g, pnpm add -g
+export DOOP_SERVER=https://your-doop
+curl -fsSL "$DOOP_SERVER/cli/doop.mjs" -o doop
+chmod +x doop
 ```
 
-Or run it without installing: `npx @doop-design/cli <command>`. Needs Node 20 or newer.
+Place `doop` on your `PATH` or run `./doop`. The CLI needs Node 20 or newer.
 
 ## Use
 
@@ -30,6 +32,6 @@ For CI, sign in with an agent key from **Settings → Agent keys**: `doop login 
 
 ## Docs
 
-Commands, conflicts, components, CI use and the HTTP API underneath: <https://doop.design/docs/cli>.
+See [the CLI guide](https://github.com/has-bii/doop/blob/main/docs/cli.md) for commands, conflicts, components, and CI use.
 
-Doop is open source under the GNU AGPL v3: <https://github.com/doop-design/doop>.
+Doop is open source under the GNU AGPL v3.

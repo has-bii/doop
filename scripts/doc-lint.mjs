@@ -79,7 +79,7 @@ const CHILD_INDEX_DIRS = ['specs', 'plans']
 
 // Directories holding source the docs describe, for the freshness check.
 // Non-existent entries are skipped, so listing extras is harmless.
-const SOURCE_DIRS = ['src', 'server', 'shared', 'desktop', 'tests']
+const SOURCE_DIRS = ['src', 'server', 'shared', 'cli', 'tests']
 
 // File extensions counted as source for the freshness check.
 const SOURCE_EXT_RE = /\.(go|java|kt|rs|py|ts|tsx|js|jsx|mjs|cjs|vue|svelte)$/

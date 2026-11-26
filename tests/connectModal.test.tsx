@@ -3,23 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({
-  navigate: vi.fn(),
-  capture: vi.fn(),
-  native: false,
-  desktop: false,
-  addToDesktop: vi.fn(),
-}))
-vi.mock('../src/lib/shell', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/lib/shell')>()),
-  isDesktopShell: () => mocks.desktop,
-}))
-vi.mock('../src/lib/claudeConnection', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/lib/claudeConnection')>()),
-  canAddToClaudeDesktop: () => mocks.native,
-  addToClaudeDesktop: mocks.addToDesktop,
-}))
-vi.mock('../src/App', () => ({ navigate: mocks.navigate }))
+const mocks = vi.hoisted(() => ({ capture: vi.fn() }))
 vi.mock('../src/lib/posthog', () => ({ posthog: { capture: mocks.capture } }))
 vi.mock('../src/lib/store', () => ({
   useStore: (select: (s: { presences: Record<string, never> }) => unknown) => select({ presences: {} }),
@@ -56,8 +40,6 @@ const mount = async (canvasId?: string) => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.native = false
-  mocks.desktop = false
   vi.stubGlobal('location', new URL('http://localhost:4301'))
 })
 afterEach(() => {
@@ -105,15 +87,6 @@ it('switches the generic MCP screen between browser sign-in and an agent key', a
   const open = vi.spyOn(window, 'open').mockReturnValue(null)
   await click('Open Settings → Agent keys')
   expect(open).toHaveBeenCalledWith('/settings?pane=keys', '_blank', 'noopener')
-  expect(mocks.navigate).not.toHaveBeenCalled()
-})
-
-it('opens Agent keys in place in the desktop app, coming back to the canvas', async () => {
-  mocks.desktop = true
-  await mount('c1')
-  await pickAgent('Headless agent or server')
-  await click('Open Settings → Agent keys')
-  expect(mocks.navigate).toHaveBeenCalledWith('/settings?pane=keys&from=%2Fc%2Fc1')
 })
 
 it('lists automations as their own agent, straight to the agent-key steps', async () => {
@@ -133,31 +106,18 @@ it('skips the canvas prompt and the arrival status when opened without a canvas'
   expect(text()).toContain('Open a canvas and tell the agent to work on it')
 })
 
-it('explains the local desktop path and keeps file installation as a collapsed fallback', async () => {
-  await mount('desktop-canvas')
+it('explains why Claude cannot connect to a local server without offering a download', async () => {
+  await mount('c1')
   await pickAgent('Add Doop to Claude')
-  expect(button('Desktop app')?.getAttribute('aria-pressed')).toBe('true')
-  const download = document.querySelector<HTMLAnchorElement>('a[download="doop.mcpb"]')
-  expect(download?.getAttribute('href')).toBe('/claude-extension/doop.mcpb')
-  expect(download?.closest('[data-slot="disclosure"] > [data-state]')?.getAttribute('data-state')).toBe('closed')
-  expect(text()).toContain('Doop server URL')
-  expect(text()).toContain(`${location.origin}/mcp`)
-  expect(text()).toContain('Work on Doop canvas desktop-canvas.')
-  expect(text()).toContain('Install Extension')
-
-  await click('Connect online')
-  expect(document.querySelector('a[download]')).toBeNull()
   expect(text()).toContain('publicly reachable HTTPS server')
+  expect(document.querySelector('a[download]')).toBeNull()
   expect(document.querySelector('a[href*="claude.ai"]')).toBeNull()
-  await click('Desktop app')
-  expect(document.querySelector('a[download="doop.mcpb"]')).not.toBeNull()
 })
 
 it('defaults to a prefilled Add to Claude link on hosted Doop, without a download', async () => {
   vi.stubGlobal('location', new URL('https://design.example.com'))
   await mount('hosted-canvas')
   await pickAgent('Add Doop to Claude')
-  expect(button('Connect online')?.getAttribute('aria-pressed')).toBe('true')
   const link = document.querySelector<HTMLAnchorElement>('a[href*="claude.ai"]')!
   const url = new URL(link.href)
   expect(link.textContent).toBe('Add to Claude')
@@ -165,35 +125,6 @@ it('defaults to a prefilled Add to Claude link on hosted Doop, without a downloa
   expect(url.searchParams.get('connectorUrl')).toBe('https://design.example.com/mcp')
   expect(document.querySelector('a[download]')).toBeNull()
   expect(text()).toContain('Work on Doop canvas hosted-canvas.')
-})
-
-it('opens Claude directly in a capable shell and waits for Claude’s confirmation', async () => {
-  mocks.native = true
-  let finish!: () => void
-  mocks.addToDesktop.mockImplementation(
-    () =>
-      new Promise<void>((resolve) => {
-        finish = resolve
-      }),
-  )
-  await mount('local-canvas')
-  await pickAgent('Add Doop to Claude')
-  await click('Add to Claude')
-  expect(button('Opening Claude…')?.disabled).toBe(true)
-  expect(mocks.addToDesktop).toHaveBeenCalledExactlyOnceWith('http://localhost:4301/mcp')
-  await act(async () => finish())
-  expect(text()).toContain('Confirm the installation in Claude')
-  expect(text()).not.toContain('is here — it worked')
-})
-
-it('shows native handoff errors and allows retry', async () => {
-  mocks.native = true
-  mocks.addToDesktop.mockRejectedValue(new Error('Install Claude Desktop first.'))
-  await mount()
-  await pickAgent('Add Doop to Claude')
-  await click('Add to Claude')
-  expect(document.querySelector('[role="alert"]')?.textContent).toBe('Install Claude Desktop first.')
-  expect(button('Add to Claude')?.disabled).toBe(false)
 })
 
 // Decode the actual rendered install link to catch a wrong config envelope or endpoint.

@@ -5,7 +5,7 @@
 - [@TECHSTACK.md](TECHSTACK.md) - Tech stack reference (auto-imported).
 - [@DESIGN.md](DESIGN.md) - Design tokens (palette, type, radius/shadow scale) and shadcn config
   (auto-imported).
-- [@RELEASE.md](RELEASE.md) - Docker self-host path and the Tauri desktop DMG release pipeline
+- [@RELEASE.md](RELEASE.md) - Web releases, Docker deployment and local CLI packages
   (auto-imported).
 - [@CODESTYLE.md](CODESTYLE.md) - ESLint/Prettier/commitlint crib sheet (auto-imported).
 

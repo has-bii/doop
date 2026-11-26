@@ -168,19 +168,6 @@ it('keeps the spinner up while another export is still rendering', async () => {
   expect(useStore.getState().notice).toMatchObject({ text: '“Poster.jpg” is ready', busy: false })
 })
 
-it('in the desktop shell leaves the outcome to the save panel, which may be cancelled', async () => {
-  ;(globalThis as { __DOOP_DESKTOP__?: string }).__DOOP_DESKTOP__ = '0.4.0'
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => new Response('img')),
-  )
-
-  await downloadFrameExport(frame, 'png')
-
-  expect(clicked).toHaveLength(1)
-  expect(useStore.getState().notice).toBeNull()
-})
-
 it('binds several frames into one PDF request and saves the file the server names', async () => {
   vi.stubGlobal(
     'fetch',

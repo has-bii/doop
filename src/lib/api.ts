@@ -5,7 +5,6 @@ import { beginFrameSave } from './frameSaves'
 import { COMPOSES_HEADER } from '../../shared/frameCompose'
 import { frameSource } from './frameCompose'
 import type { StackWrite } from '../../shared/frameStack'
-import type { LocalAgentPreference, LocalAgentJob, LocalAgentResult } from '../../shared/localAgent'
 import type { ImageDescriptionMode, ImageDescriptionPreference } from '../../shared/imageDescriptions'
 import type { AgentRunners, RunnerPick, RunnerProvider } from '../../shared/agentRunner'
 import type { CustomProviderConfig, CustomProviderKind } from '../../shared/customProvider'
@@ -537,20 +536,6 @@ export const api = {
   imageDescriptions: () => req<ImageDescriptionPreference>('/api/image-descriptions'),
   setImageDescriptions: (mode: ImageDescriptionMode) =>
     req<ImageDescriptionPreference>('/api/image-descriptions', { method: 'PUT', body: JSON.stringify({ mode }) }),
-  localAgent: () => req<LocalAgentPreference>('/api/local-agent'),
-  setLocalAgent: (preference: LocalAgentPreference) =>
-    req<LocalAgentPreference>('/api/local-agent', { method: 'PUT', body: JSON.stringify(preference) }),
-  pollLocalAgent: (deviceId: string) =>
-    req<{ job: LocalAgentJob | null; enabled: boolean }>('/api/local-agent/poll', {
-      method: 'POST',
-      body: JSON.stringify({ deviceId }),
-    }),
-  finishLocalAgent: (id: string, deviceId: string, result: LocalAgentResult) =>
-    req<{ ok: boolean }>(`/api/local-agent/finish/${id}`, {
-      method: 'POST',
-      body: JSON.stringify({ deviceId, ...result }),
-    }),
-  stopLocalAgent: () => req<{ ok: boolean }>('/api/local-agent/stop', { method: 'POST' }),
   listCanvases: () => req<CanvasMeta[]>('/api/canvases'),
   getCanvas: (id: string) => req<ClientCanvas>(`/api/canvases/${id}`),
   deleteCanvas: (id: string) => req(`/api/canvases/${id}`, { method: 'DELETE' }),

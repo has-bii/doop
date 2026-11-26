@@ -11,7 +11,6 @@ import { timeAgo } from '../lib/time'
 import { AppRail, railLayout } from '../components/AppRail'
 import { FramePreview } from '../components/FramePreview'
 import { posthog } from '../lib/posthog'
-import { openCanvasTab } from '../lib/desktop'
 import { Button } from '../components/ui/button'
 import { Badge } from '../components/ui/badge'
 import { Kbd } from '../components/ui/kbd'
@@ -82,7 +81,7 @@ export function Community() {
       /* the count went up server-side; reflect it without a refetch */
       setItems((list) => list?.map((i) => (i.id === item.id ? { ...i, copyCount: i.copyCount + 1 } : i)) ?? null)
       setOpen(null)
-      if (!openCanvasTab(canvas.id, canvas.name)) navigate(`/c/${canvas.id}`)
+      navigate(`/c/${canvas.id}`)
     } catch (error) {
       console.error(error)
       showToast(t('community.copyFailed'))

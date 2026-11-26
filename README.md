@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kgoedecke/doop/actions/workflows/ci.yml"><img src="https://github.com/kgoedecke/doop/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/has-bii/doop/actions/workflows/ci.yml"><img src="https://github.com/has-bii/doop/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-111110" alt="License: AGPL-3.0"></a>
   <a href="https://doop.design"><img src="https://img.shields.io/badge/cloud-doop.design-2743EE" alt="Doop Cloud"></a>
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-welcome-111110" alt="PRs welcome"></a>
@@ -87,7 +87,7 @@ OpenRouter brings Qwen, GLM, MiniMax and more ([details](#past-the-free-tasks-co
 ## Quickstart
 
 ```bash
-git clone https://github.com/kgoedecke/doop && cd doop
+git clone https://github.com/has-bii/doop.git && cd doop
 bun install
 bun run dev
 ```
@@ -97,10 +97,9 @@ lockfile); the server itself runs on Node.
 
 - Web app: **http://localhost:4300**
 - API + WebSocket + MCP server: **http://localhost:4400** (the web port proxies `/api`, `/ws`,
-  `/mcp`, `/.well-known`, `/i/`, `/ingest` and `/local-agent` to it)
+  `/mcp`, `/.well-known`, `/i/` and `/ingest` to it)
 
-`bun run dev` and `bun run build` also package the Claude Desktop extension with a Node script,
-so Node must be on your `PATH` as well.
+`bun run dev` and `bun run build` also bundle the Doop CLI and Storybook import helper.
 
 Everything works with no configuration: data persists to an embedded Postgres (PGlite) in `data/pg`,
 and every optional integration (SMTP, stock photos, object storage, analytics) degrades gracefully
@@ -213,7 +212,7 @@ components and queues cards for the Doop Agent to sketch them and extract the de
 style guide).
 Right-click a frame and choose **Export…** to download PNG, JPG or a vector PDF (of the frame, or of
 every selected frame as one PDF). **Export** in the top bar binds any frames of the page into one PDF. A progress toast tracks the
-render; the desktop app opens its native save panel. Every frame also has a public live image at
+render. Every frame also has a public live image at
 `/i/<frameId>.png?scale=2` (or `.jpg`) that re-renders when the design changes, handy as an
 `og:image` or in docs.
 
@@ -312,22 +311,6 @@ Agents check their wiring with `get_prototype`, which flags links to missing fra
 the start with `set_prototype_start`. Both the MCP server and the built-in Doop Agent have them.
 The full attribute reference is in [`.context/specs/prototyping.md`](.context/specs/prototyping.md).
 
-## iPhone and iPad app
-
-The SwiftUI iOS app lives in [`ios/`](ios/README.md). Open `ios/Doop.xcodeproj`
-in Xcode to run it against Doop Cloud or your own HTTPS server. It uses SwiftUI for the app interface and a native canvas that
-renders frames with the Blitz HTML/CSS engine (Rust, no WebKit), over the same REST API and WebSocket rooms. The app is in development;
-see the iOS README for validation status and remaining release requirements.
-
-## Android app
-
-The native Kotlin/Jetpack Compose app lives in [`android/`](android/README.md).
-Open that directory in Android Studio or run `./gradlew assembleDebug` from it.
-It shares iOS's Blitz/Skia renderer and the existing REST/WebSocket backend, with
-native canvas gestures, editing, agent prompts, comments, exports and optional
-background task notifications. It targets ARM64 phones and tablets on Android 8+.
-See the Android README for setup, tests and release signing.
-
 ## Connect Claude
 
 Choose **Connect AI → Claude → Add to Claude**. On hosted Doop, this opens Claude's
@@ -335,12 +318,8 @@ connector form with Doop's name and server URL filled in. Confirm it, sign in to
 Doop, then start a new Claude chat and paste the canvas prompt from the dialog.
 No file download, terminal or API key needed.
 
-The updated Doop desktop app also offers **Add to Claude** for local and self-hosted
-servers: it opens Claude Desktop's extension installer directly, with your server
-URL filled in. Confirm the installation in Claude and approve the Doop sign-in.
-The online connector needs a publicly reachable HTTPS server; localhost connections
-use the desktop app. Manual extension installation remains available as a fallback.
-Build and installation details: [`claude-extension/`](claude-extension/README.md).
+Claude’s connector needs a publicly reachable HTTPS server. For a local instance,
+connect through Claude Code or another MCP client that can reach it.
 
 ## Hook up Claude Code
 
@@ -412,8 +391,7 @@ from the very next task: the free tier is a trial that gets people here, not a b
 first, and connecting stops costing the server anything from that moment. The connection is
 account-level, so it lives at **/settings** (Home → Settings); the free-tier wall links there rather
 than carrying its own copy, and "Connect an AI agent" on a canvas stays about MCP clients only. A
-user can connect eight kinds of account; the Gemini cloud pilot and Claude Plan appear only where
-the operator or the desktop app provides them:
+user can connect eight kinds of account. The Gemini cloud pilot is operator-managed:
 
 - **ChatGPT subscription** — OAuth against `auth.openai.com`, then inference through the Codex
   backend that Plus/Pro/Business plans include. Tokens live in `model_accounts` and never reach a
@@ -439,9 +417,6 @@ the operator or the desktop app provides them:
   isolated worker using Google sign-in. Disabled by default; see the
   [pilot setup and verification guide](docs/gemini-cloud-pilot.md).
 - **Claude API key** — pay-as-you-go on the user's own Anthropic account.
-- **Claude Plan (desktop app)** — the Doop desktop app runs the Doop Agent through the user's own
-  local Claude Code login (`claude -p`), with a per-run scoped MCP token. Once switched on it takes
-  precedence over connected accounts while the app is online. Setup: [`desktop/README.md`](desktop/README.md#local-claude-cli).
 
 The ChatGPT, OpenAI, Claude and Gemini kinds get their model menu from the provider's own
 catalog, asked with that account's credential when the picker opens (`server/modelCatalog.ts`,
@@ -671,17 +646,11 @@ else (allowlist, admin promotion) follows the SSO rules above.
 
 ### Sign in with Apple
 
-Two independent halves, documented in [.env.example](.env.example). For the web button,
-register a Services ID with Sign in with Apple enabled and
-`<BETTER_AUTH_URL>/api/auth/callback/apple` as a return URL, then set `APPLE_CLIENT_ID` (the
-Services ID) and `APPLE_CLIENT_SECRET` (the client-secret JWT signed with your Sign in with
-Apple key, which Apple caps at six months) together. For the iOS app, set
-`APPLE_APP_BUNDLE_IDENTIFIER` to the app's bundle id: the app shows the native Sign in with
-Apple button and posts the identity token Apple issues for that bundle id to
-`/api/auth/sign-in/social`, which the server verifies against Apple's keys. Apple only sends
-the person's name on their first sign-in, so the app forwards it then; a later sign-in from a
-fresh install leaves the name as stored. Linking and admin promotion follow the SSO rules
-above. Apple's "Hide My Email" addresses are on `privaterelay.appleid.com`, which
+Register a Services ID with Sign in with Apple enabled and
+`<BETTER_AUTH_URL>/api/auth/callback/apple` as a return URL. Set `APPLE_CLIENT_ID` (the Services ID)
+and `APPLE_CLIENT_SECRET` (the client-secret JWT signed with your Sign in with Apple key) together.
+Linking and admin promotion follow the SSO rules above. Apple's "Hide My Email" addresses use
+`privaterelay.appleid.com`, which
 `SIGNUP_EMAIL_DOMAINS` rejects unless listed.
 
 ## Agent auth (MCP OAuth)
@@ -751,7 +720,6 @@ This is the short list a self-hoster usually touches:
 | Rate limits        | `MCP_UPLOADS_PER_MIN`, `MCP_SEARCHES_PER_MIN`, `MCP_GENERATIONS_PER_MIN`, `MCP_IMPORTS_PER_MIN`, `SYNC_INGESTS_PER_MIN`, `PREVIEW_RENDERS_PER_MIN`, `SYNC_FREEZE_MS` | Defaults sized for the hosted service; requests over a cap get `429`               |
 | Webhooks           | `WEBHOOK_ALLOW_PRIVATE_URLS` ([webhooks](docs/webhooks.md))                                                                                                          | Webhook URLs on private networks are refused                                       |
 | Analytics          | `VITE_POSTHOG_KEY` (build time: a Docker build `ARG`), `POSTHOG_KEY`, `POSTHOG_*_HOST`                                                                               | No analytics; when set, the browser reports through the same-origin `/relay` proxy |
-| iOS push           | `DOOP_APNS_TEAM_ID`, `DOOP_APNS_KEY_ID`, `DOOP_APNS_PRIVATE_KEY`, `DOOP_APNS_BUNDLE_ID`                                                                              | No Live Activity pushes; the app polls                                             |
 | Gemini cloud pilot | `DOOP_GEMINI_CLOUD_WORKERS` ([pilot guide](docs/gemini-cloud-pilot.md))                                                                                              | Off                                                                                |
 
 ## Connect an AI agent
@@ -775,9 +743,7 @@ codex mcp add doop --url http://localhost:4300/mcp
 codex mcp login doop   # approve in the browser
 ```
 
-In the Doop desktop app, **Connect AI → Codex → Add to Codex** writes the entry into
-`~/.codex/config.toml` for you (CLI and the Codex tab of the ChatGPT desktop app). Connect AI also
-has one-click **Add to Claude** and **Add to Cursor**. ChatGPT needs Doop on a public HTTPS address
+**Connect AI** also has **Add to Claude** and **Add to Cursor** shortcuts for standard MCP connections. ChatGPT needs Doop on a public HTTPS address
 (or an OpenAI Secure MCP Tunnel); it cannot reach `localhost`.
 
 Generic MCP config:
@@ -840,12 +806,13 @@ to the public page directly in Chromium.
 
 An agent that has a shell (Claude Code, Codex, Cursor) or a CI job can work on a canvas without MCP,
 through the `doop` CLI: frames and components are local files it edits with its own tools, and
-screenshots and exports are written to disk. It is one dependency-free file, on npm as
-`@doop-design/cli`. It signs in through the browser, or with an agent key in CI.
+screenshots and exports are written to disk. Download the dependency-free CLI from your Doop
+server. It signs in through the browser, or with an agent key in CI.
 
 ```bash
-npm install -g @doop-design/cli        # or bun add -g, pnpm add -g; npx @doop-design/cli runs it uninstalled
 export DOOP_SERVER=http://localhost:4300
+curl -fsSL "$DOOP_SERVER/cli/doop.mjs" -o doop
+chmod +x doop                         # move it somewhere on your PATH before using the commands below
 doop login                             # approve in the browser; in CI set DOOP_API_KEY to an agent key
 
 doop link --create "Onboarding v2"     # or an existing canvas: its id, name or URL
@@ -855,7 +822,7 @@ doop screenshot designs/hero.html      # prints the path of a PNG
 doop wait                              # blocks until a person leaves feedback
 ```
 
-A server also serves the CLI it was built with at `/cli/doop.mjs`, for when no registry is reachable.
+From a checkout, `bun run build:cli` produces `public/cli/doop.mjs` and `bun run pack:cli` produces a local package. This fork does not publish to npm.
 
 `doop init` tells the coding agents in a repository about it. Commands, conflicts, components, CI
 use and the HTTP endpoints underneath are in [docs/cli.md](docs/cli.md).
@@ -1090,14 +1057,10 @@ Types live in [`shared/automations.ts`](shared/automations.ts), the runner in
 - **Activity feed** — every create/edit/rename/delete, by whom (user or agent), with timestamps.
 - **Sharing** — invites, link levels (view / comment / edit), workspaces and the Community gallery
   from the **Share** modal ([Accounts](#accounts)).
-- **Connect AI modal** — one-click installs for Claude, Cursor and Codex, plus copy-paste setup for
-  every other MCP client.
+- **Connect AI modal** — standard MCP setup for Claude, Cursor, Codex and other clients.
 - **Home** — a prompt that turns into a canvas with drafts queued (choose drafts per prompt, attach a
   design to start from), your canvases in a grid or list with sorting and owner filters, a
   self-ticking getting-started checklist, and the ⌘K search palette.
-- **Desktop app** — macOS and Windows ([`desktop/`](desktop/README.md)): canvas tabs, a native View
-  menu, Check for Updates, one-click agent installs and `doop://` links that hand sign-in and
-  integration OAuth back from the browser.
 
 ## REST API
 
@@ -1143,9 +1106,7 @@ src/               React + Vite + zustand client on :4300
   pages/           Route-level screens (Home, CanvasPage, Settings, Automations…)
   components/      Canvas editor and app UI; components/ui/ holds every styled primitive
   styles.css       Design tokens, the base reset, and keyframes. Nothing else.
-desktop/           Tauri desktop app (macOS, Windows)
-ios/               SwiftUI iPhone and iPad app
-claude-extension/  Claude Desktop extension (.mcpb); cursor-plugin/ and chatgpt-plugin/ beside it
+cli/               Doop CLI and Storybook import helper
 public/doop-sync.js  The design-sync snippet
 ```
 

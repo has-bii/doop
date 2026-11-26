@@ -37,9 +37,7 @@ import { normalizeRotation } from '../shared/frameRotation.ts'
 import type { CommentAnchorInput } from '../shared/comments.ts'
 import type { LocaleConfig } from '../shared/locales.ts'
 import { FIRST_CANVAS_PATH, SIGNUP_PARAM, parseSignupMethod } from '../shared/firstCanvas.ts'
-import { localAgentRouter, handleLocalAgentMcp, wake as wakeUserWork } from './localAgent.ts'
 import { handleGeminiCloudMcp } from './geminiCloudMcp.ts'
-import { analyticsConfig } from './analytics.ts'
 import { geminiCloudWorkerFor } from './geminiCloudRuns.ts'
 import http from 'node:http'
 import { createHash } from 'node:crypto'
@@ -56,7 +54,6 @@ import { getImage } from './previews.ts'
 import { LayerNotFoundError, layerRefFromQuery, layerSelector } from './layerExport.ts'
 import * as actions from './actions.ts'
 import { captureFeature, captureTokenResults } from './featureEvents.ts'
-import { liveActivitiesRouter, logLiveActivityRequests, startLiveActivityDelivery } from './liveActivities.ts'
 import { onCanvasEvent } from './events.ts'
 import * as imageDescriptions from './imageDescriptions.ts'
 import * as commentNotifications from './commentNotifications.ts'
@@ -87,7 +84,7 @@ import { adminRouter } from './admin.ts'
 import { communityRouter, parseListing, publishableFrames } from './community.ts'
 import { automationsRouter, startScheduler } from './automations.ts'
 import { startMcpTokenPrune } from './mcpTokens.ts'
-import { integrationsRouter, relayDesktopCallback } from './integrations.ts'
+import { integrationsRouter } from './integrations.ts'
 import { extensions } from './extensions.ts'
 import * as workspaces from './workspaces.ts'
 import { uploadCap } from './entitlements.ts'
@@ -109,7 +106,6 @@ import { RendererBusyError } from './renderBrowser.ts'
 import { getAsset, reconcileAssetRefs, beginTicketUpload, endTicketUpload, createAsset } from './assets.ts'
 import * as ingest from './ingest.ts'
 import * as agentKeys from './agentKeys.ts'
-import { mountEditorPublicRoutes, mountEditorSessionRoutes } from './editorConnect.ts'
 import { mountCliPublicRoutes, mountCliSessionRoutes } from './cliConnect.ts'
 import * as backgrounds from './backgrounds.ts'
 import { serveIcon } from './iconProxy.ts'
@@ -120,7 +116,6 @@ import * as githubApp from './githubApp.ts'
 import { seed } from './seed.ts'
 import * as allowance from './allowance.ts'
 import * as modelAccounts from './modelAccounts.ts'
-import { getLocalAgentPreference } from './localAgentPreferences.ts'
 import { productFeedbackEnabled, productFeedbackRouter } from './productFeedback.ts'
 import { serverTierInfo } from './agentModel.ts'
 import { imageModelAvailability, serverImageGenEnabled } from './imageGen.ts'
@@ -150,8 +145,7 @@ import { skillsRouter } from './skillRoutes.ts'
 import { activeAgentTasks } from '../shared/agentActivity.ts'
 import { colorFor, type GithubImportRunner } from '../shared/types.ts'
 import { agentKeyOf } from '../shared/agentIdentity.ts'
-import { readConnections } from './agentDefaults.ts'
-import { localAgentRuns } from './localAgentRuns.ts'
+import { onFeedback } from './resident.ts'
 import {
   CanvasMismatchError,
   FRAME_CHANGED,
@@ -190,7 +184,6 @@ import {
   type SentFrames,
   type SharedChange,
 } from './legacyFrames.ts'
-import { canvasAppBanner } from '../shared/iosApp.ts'
 import { COMPOSES_HEADER } from '../shared/frameCompose.ts'
 
 const PORT = env.PORT
@@ -977,15 +970,11 @@ for (const extension of extensions) {
 }
 
 app.use(express.json({ limit: '10mb' }))
-mountEditorPublicRoutes(app)
 mountCliPublicRoutes(app)
 /* agent keys, not browser sessions: ahead of the session gate on /api */
 mountAgentApi(app)
 app.all('/gemini-cloud/mcp/:id', (req, res, next) => {
   handleGeminiCloudMcp(req, res).catch(next)
-})
-app.all('/local-agent/mcp/:id', (req, res, next) => {
-  handleLocalAgentMcp(req, res).catch(next)
 })
 
 /* Where a brand-new account lands: the canvas signup created for it
@@ -1047,12 +1036,6 @@ app.get('/api/locale-config', (_req, res) => {
   res.json(config)
 })
 
-/* Public: the PostHog project token the iOS app sends its events with,
-   through /relay on this same origin. */
-app.get('/api/analytics-config', (_req, res) => {
-  res.json(analyticsConfig())
-})
-
 /* ------------------------------------------------------------------ */
 /* Design sync ingest: the doop-sync snippet on a foreign origin posts */
 /* DOM snapshots here. The canvas-scoped write-only secret in the path */
@@ -1095,11 +1078,6 @@ declare global {
     }
   }
 }
-/* an OAuth redirect begun in the desktop app lands in the system browser,
-   whose session (if any) is not the app's: relay it back to the app before
-   the gate looks at that session (shared/desktopConnect.ts) */
-app.get('/api/integrations/:provider/callback', relayDesktopCallback)
-app.use('/api/live-activities', logLiveActivityRequests)
 app.use('/api', async (req, res, next) => {
   try {
     const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) })
@@ -1120,7 +1098,6 @@ app.use('/api', async (req, res, next) => {
   }
 })
 
-mountEditorSessionRoutes(app)
 mountCliSessionRoutes(app)
 
 /* Frames in REST answers. A client that composes frames itself says so with a header
@@ -1452,7 +1429,6 @@ function requireFrame(
   return frame
 }
 
-app.use('/api/local-agent', localAgentRouter)
 app.use('/api/image-descriptions', imageDescriptions.imageDescriptionsRouter)
 app.use('/api/notifications', notificationsRouter)
 app.use('/api/webhooks', webhooksRouter)
@@ -1501,8 +1477,6 @@ app.use('/api/community', communityRouter)
 app.use('/api/automations', automationsRouter)
 app.use('/api/integrations', integrationsRouter)
 app.use('/api/workspaces', workspaces.workspacesRouter)
-app.use('/api/live-activities', liveActivitiesRouter)
-startLiveActivityDelivery()
 app.use('/api/billing', billing.billingRouter)
 
 /* free-tier meter for the resident team: {used, limit, connected, byoModel} */
@@ -1520,18 +1494,21 @@ app.get('/api/agent-runners', (req, res) => {
     .catch(() => res.status(500).json({ error: 'runners unavailable' }))
 })
 
+/** Recheck queued work when a model connection becomes available. */
+function wakeUserWork(userId: string) {
+  for (const canvas of store.canvases.values()) if (canEditCanvas(userId, canvas)) onFeedback(canvas.id)
+}
+
 /* which connection comments, @mentions and automations run on; it has to be
    one that is connected and on right now */
 app.put('/api/agent-runners/default', async (req, res) => {
   const provider: unknown = req.body?.provider
-  if (!isRunnerProvider(provider)) return res.status(400).json({ error: 'unknown connection' })
+  if (!isRunnerProvider(provider) || provider === 'claude-local')
+    return res.status(400).json({ error: 'unknown connection' })
   try {
     const userId = req.user!.id
-    const usable =
-      provider === 'claude-local'
-        ? (await getLocalAgentPreference(userId)).enabled
-        : (await modelAccounts.getAccount(userId, provider))?.enabled
-    if (!usable) return res.status(400).json({ error: 'connect and switch that on first' })
+    const account = await modelAccounts.getAccount(userId, provider)
+    if (!account?.enabled) return res.status(400).json({ error: 'connect and switch that on first' })
     await setStoredDefault(userId, provider)
     res.json(await accountsView(userId))
     wakeUserWork(userId)
@@ -2338,13 +2315,9 @@ app.post('/api/canvases/:id/github/:connId/analyze', async (req, res) => {
   }
 })
 
-/** Who carries out a repo import's cards, as the import answers it: the Doop
- *  Agent on a model account, the Claude Plan on the person's desktop (online
- *  or not), or the person's own MCP agent, with the client to open it in. */
+/** A repo import runs on the Doop Agent or the person's own MCP client. */
 async function importRunner(userId: string, outside: boolean): Promise<GithubImportRunner> {
   if (outside) return { kind: 'agent', client: await allowance.latestAgentClient(userId) }
-  const { default: provider } = await readConnections(userId)
-  if (provider === 'claude-local') return { kind: 'plan', online: localAgentRuns.online(userId) }
   return { kind: 'doop' }
 }
 
@@ -4030,14 +4003,6 @@ if (env.isProduction) {
   /* a missing bundle or source map is a 404, not the app shell: HTML served
      as a .js or .map breaks module loads and source map resolution */
   app.get('/assets/*', (_req, res) => res.sendStatus(404))
-  /* Safari reads Smart App Banners from the initial document, before React
-     mounts. The native app checks the canvas link against its signed-in server. */
-  let canvasIndex: string | undefined
-  app.get('/c/:canvasId', (req, res) => {
-    canvasIndex ??= readFileSync(path.join(dist, 'index.html'), 'utf8')
-    const content = canvasAppBanner(req.params.canvasId, new URL(env.BETTER_AUTH_URL).origin)
-    res.type('html').send(canvasIndex.replace('</head>', `<meta name="apple-itunes-app" content="${content}"></head>`))
-  })
   app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')))
 }
 

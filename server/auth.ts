@@ -2,7 +2,7 @@ import { env } from './env.ts'
 import { betterAuth } from 'better-auth'
 import { APIError } from 'better-auth/api'
 import { eq, inArray, or, isNull, ne, and, sql } from 'drizzle-orm'
-import { admin, mcp, genericOAuth, oneTimeToken } from 'better-auth/plugins'
+import { admin, mcp, genericOAuth } from 'better-auth/plugins'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { db } from './db/index.ts'
 import * as authSchema from './db/auth-schema.ts'
@@ -15,8 +15,6 @@ import { purgeUserData } from './accountDeletion.ts'
 import { MCP_REFRESH_TOKEN_TTL_S } from './mcpTokens.ts'
 import { mcpConsentGuard } from './mcpConsent.ts'
 import { SIGN_IN_PATH } from '../shared/signInPath.ts'
-import { createHash } from 'node:crypto'
-import { createRemoteJWKSet, jwtVerify } from 'jose'
 
 /**
  * better-auth on our own database: email/password + cookie sessions now;
@@ -278,59 +276,8 @@ export async function fetchGithubIdentity(
   }
 }
 
-export interface AppleConfig {
-  /** Services ID + client-secret JWT: the browser "Sign in with Apple" button. Null on a native-only setup. */
-  web: OAuthClient | null
-  /** The iOS app's bundle id: identity tokens it obtains natively carry it as their audience. */
-  appBundleIdentifier: string | null
-}
-
-/**
- * Env-gated "Sign in with Apple". Two halves, each optional on its own:
- * APPLE_CLIENT_ID / APPLE_CLIENT_SECRET (all-or-nothing, like the other
- * pairs) put the button on the web login page; APPLE_APP_BUNDLE_IDENTIFIER
- * lets the iOS app sign in with the identity token it gets from the native
- * Sign in with Apple sheet (POST /api/auth/sign-in/social with idToken),
- * which Apple issues for the bundle id rather than the Services ID.
- */
-export function loadAppleConfig(): AppleConfig | null {
-  const web = loadOAuthClient('APPLE', 'Apple')
-  const appBundleIdentifier = env.APPLE_APP_BUNDLE_IDENTIFIER ?? null
-  if (!web && !appBundleIdentifier) return null
-  return { web, appBundleIdentifier }
-}
-
-const APPLE_ISSUER = 'https://appleid.apple.com'
-
-/**
- * Verifies an identity token from the iOS app's native Sign in with Apple
- * sheet: Apple's signature (keys from APPLE_JWKS_URL, cached by jose),
- * Apple as issuer, the app's bundle id as audience, at most an hour old,
- * and the nonce the app says it used — Apple stores its SHA-256 in the
- * token, so either the hash or (should Apple ever pass it through) the raw
- * value matches. A token carrying a nonce the app did not claim is refused
- * too: that is a token minted for some other sign-in.
- *
- * Owned here rather than left to better-auth's built-in check (which does
- * the same, against a hardcoded key URL) so the suite can stand up its own
- * keys and drive the real endpoint; see tests/appleSignIn.test.ts.
- */
-export function appleIdentityTokenVerifier(
-  audience: string,
-  jwksUrl = env.APPLE_JWKS_URL,
-): (token: string, nonce: string | undefined) => Promise<boolean> {
-  const keys = createRemoteJWKSet(new URL(jwksUrl))
-  return async (token, nonce) => {
-    try {
-      const { payload } = await jwtVerify(token, keys, { issuer: APPLE_ISSUER, audience, maxTokenAge: '1h' })
-      const claimed = typeof payload.nonce === 'string' ? payload.nonce : undefined
-      if (claimed === undefined && nonce === undefined) return true
-      if (claimed === undefined || nonce === undefined) return false
-      return claimed === nonce || claimed === createHash('sha256').update(nonce).digest('hex')
-    } catch {
-      return false
-    }
-  }
+export function loadAppleConfig(): OAuthClient | null {
+  return loadOAuthClient('APPLE', 'Apple')
 }
 
 /** Everything the login page needs to render its provider buttons. Never a secret. */
@@ -342,8 +289,6 @@ export function loginProvidersConfig(): {
   github: boolean
   /** browser "Sign in with Apple" */
   apple: boolean
-  /** the iOS app's native Sign in with Apple */
-  appleNative: boolean
 } {
   const apple = loadAppleConfig()
   return {
@@ -351,8 +296,7 @@ export function loginProvidersConfig(): {
     google: loadGoogleConfig() !== null,
     microsoft: loadMicrosoftConfig() !== null,
     github: loadGithubConfig() !== null,
-    apple: apple?.web != null,
-    appleNative: apple?.appBundleIdentifier != null,
+    apple: apple !== null,
   }
 }
 
@@ -495,7 +439,7 @@ function buildAuth() {
        CSRF check wants that origin trusted. dev: trust whichever origin the
        request came from (localhost, 127.0.0.1, LAN IP — all fine). */
     trustedOrigins: prod
-      ? [env.BETTER_AUTH_URL, ...env.TRUSTED_ORIGINS, ...(apple?.web ? ['https://appleid.apple.com'] : [])]
+      ? [env.BETTER_AUTH_URL, ...env.TRUSTED_ORIGINS, ...(apple ? ['https://appleid.apple.com'] : [])]
       : (request) => {
           const origin = request?.headers.get('origin')
           return origin ? [origin] : []
@@ -541,25 +485,10 @@ function buildAuth() {
           },
         },
       }),
-      /* Apple: the Services ID pair drives the browser flow; the bundle id is
-         the audience better-auth verifies native identity tokens against
-         (POST /api/auth/sign-in/social { provider: 'apple', idToken }). A
-         native-only setup has no Services ID, so the bundle id stands in as
-         the client id (better-auth insists on one) and the secret stays
-         empty — nothing but createAuthorizationURL reads it, and that path
-         is unreachable without the web button. */
       ...(apple && {
         apple: {
-          clientId: apple.web?.clientId ?? apple.appBundleIdentifier!,
-          clientSecret: apple.web?.clientSecret ?? '',
-          /* native tokens only make sense for a configured bundle id: without
-             one, the id-token sign-in is off outright rather than verified
-             against the Services ID (which Apple never puts in an app token) */
-          disableIdTokenSignIn: !apple.appBundleIdentifier,
-          ...(apple.appBundleIdentifier && {
-            appBundleIdentifier: apple.appBundleIdentifier,
-            verifyIdToken: appleIdentityTokenVerifier(apple.appBundleIdentifier),
-          }),
+          ...apple,
+          disableIdTokenSignIn: true,
           mapProfileToUser: linkVerifiedProviderEmail,
         },
       }),
@@ -675,12 +604,6 @@ function buildAuth() {
         },
       }),
       admin({ impersonationSessionDuration: 15 * 60 }),
-      /* oneTimeToken: how a Google / Microsoft / SSO sign-in finished in the
-         system browser reaches the desktop app (src/lib/desktopAuth.ts). The
-         browser session mints a token, the app redeems it and gets the same
-         session's cookie. Single use, hashed at rest, two minutes to live —
-         it travels through a doop:// URL that lands in browser history. */
-      oneTimeToken({ storeToken: 'hashed', expiresIn: 2 }),
       ...(oidc
         ? [
             genericOAuth({

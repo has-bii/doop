@@ -43,9 +43,9 @@ export const connect: Catalog['connect'] = {
     'Inicie um novo chat no Claude, ative o Doop no menu de ferramentas e diga em qual canvas ele deve trabalhar.',
 
   claudePublicLede: 'O conector online do Claude precisa de um servidor HTTPS acessível publicamente.',
-  claudeLocalTitle: 'Use a conexão desktop para este servidor',
+  claudeLocalTitle: 'Conecte-se a um endereço público do Doop',
   claudeLocalBody:
-    'Este endereço do Doop é local ou usa HTTP. Escolha App desktop acima para conectar pelo seu computador, ou abra o Doop no endereço HTTPS público dele.',
+    'Este endereço do Doop é local ou usa HTTP. Abra o Doop no endereço HTTPS público dele ou conecte-se localmente com o Claude Code.',
 
   claudeWebLede: 'Adicione o Doop à sua conta Claude, aprove a conexão e comece a desenhar. Sem download.',
   claudeWebAddTitle: 'Adicione o Doop ao Claude',
@@ -81,10 +81,9 @@ export const connect: Catalog['connect'] = {
   chatgptPointNoPrompt:
     'Inicie um novo chat, digite @ e selecione Doop, depois diga em qual canvas ele deve trabalhar.',
 
-  codexLede: 'Adicione o Doop pelo app desktop, entre e comece a desenhar com o Codex.',
+  codexLede: 'Adicione o servidor MCP do Doop, entre e comece a desenhar com o Codex.',
   codexAddTitle: 'Adicione o Doop ao Codex',
-  codexAddBody:
-    'O Doop Desktop configura o Codex para você. Funciona com o Codex CLI e com a aba Codex no app desktop do ChatGPT.',
+  codexAddBody: 'Execute este comando em um terminal para adicionar o Doop à configuração do Codex.',
   codexSignInTitle: 'Entre pelo Codex',
   codexSignInBody:
     'Abra um novo chat no Codex. Se o Doop pedir autenticação, entre pelas configurações de MCP dele. No Codex CLI, execute o comando abaixo e aprove a conexão no navegador.',

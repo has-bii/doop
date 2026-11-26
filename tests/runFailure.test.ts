@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import type { AgentTask } from '../shared/types.ts'
-import type { LocalAgentResult } from '../shared/localAgent.ts'
+import type { HarnessResult } from '../server/harnessTypes.ts'
 import { crashReason, failureDetail } from '../server/runFailure.ts'
-import { shellResult } from '../server/localAgentRuns.ts'
 
 const mocks = vi.hoisted(() => ({ pickModel: vi.fn() }))
 
@@ -94,7 +93,7 @@ describe('a harness run that does not succeed', () => {
 
   /** one card through one desktop run answering `result`; the card once it fails */
   /** a desktop Claude connection whose run answers `result` */
-  function harness(result: LocalAgentResult) {
+  function harness(result: HarnessResult) {
     return {
       provider: 'claude-local',
       label: 'Claude CLI (sonnet)',
@@ -186,32 +185,5 @@ describe('a harness run that does not succeed', () => {
       api(() => Promise.resolve(undefined), 'ann'),
     )
     expect(card.failureReason).toBe('Doop hit a snag before finishing. Retry when you are ready.')
-  })
-})
-
-describe('shellResult', () => {
-  it("reads an older shell's fallback text as the turn limit", () => {
-    expect(
-      shellResult({
-        success: false,
-        text: 'Claude did not complete the task. Check your login and usage limits, then retry.',
-      }),
-    ).toMatchObject({ limitReached: true })
-  })
-
-  it('leaves an error with its own words alone', () => {
-    expect(shellResult({ success: false, text: 'Not logged in · Please run /login' })).toEqual({
-      success: false,
-      text: 'Not logged in · Please run /login',
-    })
-  })
-
-  it('believes a shell that says it was not the turn limit', () => {
-    const result = {
-      success: false,
-      text: 'Claude did not complete the task. Check your login and usage limits, then retry.',
-      limitReached: false,
-    }
-    expect(shellResult(result)).toEqual(result)
   })
 })

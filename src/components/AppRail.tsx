@@ -5,7 +5,6 @@ import { authClient } from '../lib/auth'
 import { navigate } from '../lib/navigate'
 import { useRailDrawer } from '../lib/railDrawer'
 import { timeAgo } from '../lib/time'
-import { openCanvasTab } from '../lib/desktop'
 import { useT } from '../lib/i18n'
 import { cn } from '@/lib/utils'
 import { AgentTile } from './AgentIcon'
@@ -15,7 +14,6 @@ import { openUpgrade } from '../lib/upgrade'
 import { offersFeedback, openFeedback } from '../lib/feedback'
 import { CanvasSearchModal } from './CanvasSearchModal'
 import { ConnectModal } from './ConnectModal'
-import { NativeAppCard } from './NativeAppPromo'
 import { DashNavItem, DashSectionLabel, DashSidebar, DashSidebarBrand } from './ui/dash'
 import { Dot } from './ui/dot'
 import { IconButton } from './ui/icon-button'
@@ -261,7 +259,7 @@ export function AppRail({
   }
 
   function openCanvas(c: CanvasMeta) {
-    if (!openCanvasTab(c.id, c.name)) navigate(`/c/${c.id}`)
+    navigate(`/c/${c.id}`)
   }
 
   /* every agent that has worked on these canvases, aggregated across them */
@@ -574,10 +572,7 @@ export function AppRail({
         </DashNavItem>
       </div>
 
-      {/* the desktop app, on a computer's browser only; the phone drawer
-          leaves it to the App Store sheet */}
       <div className="mt-auto flex flex-col pt-4">
-        {!inDrawer && <NativeAppCard className="mb-3" />}
         {offerFeedback && (
           <DashNavItem density="rail" className="mb-3" icon={<MegaphoneIcon size="rail" />} onClick={feedback}>
             {t('shell.feedback')}

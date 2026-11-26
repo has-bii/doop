@@ -1,5 +1,6 @@
 {
   "name": "@doop-design/cli",
+  "private": true,
   "version": "0.16.0",
   "description": "Design on a Doop canvas from a shell: frames and components as local files, for coding agents and CI.",
   "keywords": [
@@ -10,13 +11,13 @@
     "mcp",
     "ai-agents"
   ],
-  "homepage": "https://doop.design/docs/cli",
+  "homepage": "https://github.com/has-bii/doop/blob/main/docs/cli.md",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/doop-design/doop.git"
+    "url": "git+https://github.com/has-bii/doop.git"
   },
   "bugs": {
-    "url": "https://github.com/doop-design/doop/issues"
+    "url": "https://github.com/has-bii/doop/issues"
   },
   "license": "AGPL-3.0-only",
   "type": "module",

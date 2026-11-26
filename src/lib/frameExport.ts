@@ -8,7 +8,6 @@ import {
 } from '../../shared/exportScale'
 import { MAX_LAYER_SELECTOR_CHARS } from '../../shared/elementId'
 import type { Frame } from '../../shared/types'
-import { isDesktopShell } from './shell'
 import { inspectElement } from './frameBridge'
 import { composeFrame } from './frameCompose'
 import { clipToFrame, cropRaster, frameSvg, rasterizeFrame, type ClipRect } from './frameRaster'
@@ -297,7 +296,6 @@ async function exportOutcome(fetched: Promise<Fetched>): Promise<string | null> 
   const result = await fetched
   if (!result.ok) return result.message
   if (!trySave(result.blob, result.fileName)) return t('panels.exportSaveFailed', { name: result.fileName })
-  if (isDesktopShell()) return result.note ?? null
   const ready = t('panels.exportReady', { name: result.fileName })
   return result.note ? `${ready} · ${result.note}` : ready
 }

@@ -149,8 +149,7 @@ import { crashReason, failureDetail } from './runFailure.ts'
 
 /* A run on the person's own connection has no turn limit: a cap of 60 stopped
    runs that had written up to 34 frames mid-work. What stops one that never
-   ends is time, the same 30 minutes the desktop relay gives a run
-   (localAgentRuns.ts). */
+   ends is time. */
 const RUN_TIME_LIMIT_MS = 30 * 60_000
 /* A run on Doop's own key keeps a turn backstop, so no runaway is billed to
    us: a model that calls one tool per turn (ChatGPT's) spends a dozen turns
@@ -159,9 +158,7 @@ const RUN_TIME_LIMIT_MS = 30 * 60_000
 const SERVER_MAX_TURNS = 60
 /* a redesign card delivers an audit doc plus TWO draft frames in one run */
 const SERVER_MAX_REDESIGN_TURNS = 80
-/* A harness job still names a turn count: desktop shells before this release
-   pass it to Claude Code (clamped to 80), and the Gemini cloud worker's schema
-   takes at most 200. Current desktop shells pass Claude Code no turn limit. */
+/* The Gemini cloud worker accepts at most 200 turns. */
 const HARNESS_MAX_TURNS = 200
 /* the agent's closing words when the limit stopped a run whose work was done */
 const CAPPED_SUMMARY = 'Done. The run ended before my write-up, so look at the canvas for what changed.'

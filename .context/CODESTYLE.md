@@ -23,7 +23,7 @@
   `font-extrabold` / `font-black` / `font-[…]`, and hex colours in `bg-[#…]` / `text-[#…]` /
   `border-[#…]` (compose `src/components/ui`, the named scale and the colour tokens instead;
   `src/components/ui/**` and the `LEGACY_CHROME` list of unmigrated editor files are exempt), and
-  `no-undef` for the plain JavaScript in `scripts/`, `ios/scripts/` and `public/` that no type
+  `no-undef` for the plain JavaScript in `scripts/` and `public/` that no type
   check sees; it loads no type information.
 - `react/set-state-in-effect` and `react/exhaustive-deps` are at `error` for `src/`. Reset state
   from a changed prop during render (the `seen`/`setSeen` pattern), not in an effect; a genuine

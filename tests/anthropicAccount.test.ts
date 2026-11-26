@@ -20,7 +20,6 @@ const account = (v: View, kind: string) => v.accounts.find((a) => a.kind === kin
 
 it('stores a Claude key privately beside other connections and validates provider models', async () => {
   await alice.post('/api/model-account/openai-key', { apiKey: 'sk-previous' })
-  await alice.req('/api/local-agent', { method: 'PUT', body: JSON.stringify({ enabled: true, model: 'opus' }) })
   const key = 'sk-ant-test-only-never-sent-to-anthropic'
   const response = await alice.post('/api/model-account/anthropic-key', { apiKey: key })
   expect(response.status).toBe(200)
@@ -28,8 +27,7 @@ it('stores a Claude key privately beside other connections and validates provide
   /* connecting adds a row: nothing else is switched off or replaced */
   expect(connected.accounts.map((a) => a.kind)).toEqual(['openai-key', 'anthropic-key'])
   expect(account(connected, 'anthropic-key')).toMatchObject({ enabled: true, model: 'claude-opus-5-5' })
-  expect(await (await alice.get('/api/local-agent')).json()).toMatchObject({ enabled: true })
-  expect(connected.default).toBe('claude-local')
+  expect(connected.default).toBe('openai-key')
   expect(JSON.stringify(connected)).not.toContain(key)
   expect(await view(bob)).toMatchObject({ accounts: [] })
   expect((await alice.patch('/api/model-account/anthropic-key', { model: 'gpt-5.6-sol' })).status).toBe(400)

@@ -84,14 +84,12 @@ export function listAgentKeys(userId: string): Promise<AgentKeyInfo[]> {
   return db.select(publicColumns).from(agentKeys).where(eq(agentKeys.userId, userId)).orderBy(desc(agentKeys.createdAt))
 }
 
-/** The `userAgent` of the browser sessions a key's editor extension opened for its
- *  canvas views (server/editorConnect.ts): they end with the key. */
-export function embedSessionAgent(keyId: string): string {
+/** Legacy editor embed sessions must still end when their agent key is revoked. */
+function embedSessionAgent(keyId: string): string {
   return `doop-editor-embed:${keyId}`
 }
 
-/** Revocation is deletion: the next MCP request with the secret gets a 401, and
- *  the canvas views an editor extension signed in with it are signed out. */
+/** Delete the key and any legacy embed sessions it opened. */
 export async function deleteAgentKey(userId: string, id: string): Promise<boolean> {
   const gone = await db
     .delete(agentKeys)

@@ -3,7 +3,6 @@ import { authClient } from '../lib/auth'
 import { navigate } from '../App'
 import { posthog } from '../lib/posthog'
 import { offersUpgrade, useMe } from '../lib/me'
-import { isDesktopShell } from '../lib/shell'
 import { isTheme, useTheme } from '../lib/theme'
 import { useT } from '../lib/i18n'
 import { colorFor } from '../../shared/types'
@@ -25,21 +24,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
-import {
-  DesktopIcon,
-  ExportIcon,
-  GearIcon,
-  HelpIcon,
-  LogOutIcon,
-  MailIcon,
-  MegaphoneIcon,
-  RocketIcon,
-  ShieldIcon,
-} from './ui/icons'
+import { ExportIcon, GearIcon, HelpIcon, LogOutIcon, MailIcon, MegaphoneIcon, RocketIcon, ShieldIcon } from './ui/icons'
 import { openUpgrade } from '../lib/upgrade'
 import { offersFeedback, openFeedback } from '../lib/feedback'
 import { PRIORITY_SUPPORT } from '../../shared/billing'
-import { DOWNLOAD_URL, WEBSITE_URL } from '../lib/siteLinks'
+import { WEBSITE_URL } from '../lib/siteLinks'
 
 /** The account menu the signed-in shell repeats on every page: in the rail
  *  and in the settings header. It lives here so they cannot drift apart. */
@@ -151,15 +140,6 @@ export function AccountMenu({
             <MegaphoneIcon size="rail" /> {t('shell.sendFeedback')}
           </DropdownMenuItem>
         )}
-        {/* new tabs, which the desktop shell hands to the system browser
-            (initDesktopShell); the desktop app has nothing to download */}
-        {!isDesktopShell() && (
-          <DropdownMenuItem asChild>
-            <a href={DOWNLOAD_URL} target="_blank" rel="noopener noreferrer">
-              <DesktopIcon size="rail" /> {t('shell.desktopApp')}
-            </a>
-          </DropdownMenuItem>
-        )}
         <DropdownMenuItem asChild>
           <a href={WEBSITE_URL} target="_blank" rel="noopener noreferrer">
             <ExportIcon size="rail" /> {t('shell.website')}
@@ -182,11 +162,7 @@ export function AccountMenu({
           onSelect={() =>
             authClient.signOut().then(() => {
               posthog.reset()
-              /* the shell has no marketing site: a signed-out reload of /
-                 would show the landing page, so it goes to the sign-in form
-                 the shell opens on (main.rs) */
-              if (isDesktopShell()) location.assign('/auth')
-              else location.reload()
+              location.reload()
             })
           }
         >

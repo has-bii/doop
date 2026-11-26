@@ -23,14 +23,11 @@ it('stores an OpenRouter key privately, validates its roster, and serves the per
 
   expect((await alice.post('/api/model-account/openrouter-key', { apiKey: 'sk-wrong-prefix' })).status).toBe(400)
   const key = 'sk-or-test-only-never-sent-anywhere'
-  await alice.req('/api/local-agent', { method: 'PUT', body: JSON.stringify({ enabled: true, model: 'opus' }) })
   const response = await alice.post('/api/model-account/openrouter-key', { apiKey: key })
   expect(response.status).toBe(200)
   const view = (await response.json()) as View
   expect(accountIn(view, 'openrouter-key')).toMatchObject({ enabled: true, model: 'moonshotai/kimi-k3.1-pro' })
   expect(JSON.stringify(view)).not.toContain(key)
-  /* connecting a server-side account leaves the local CLI on */
-  expect(await (await alice.get('/api/local-agent')).json()).toMatchObject({ enabled: true })
   expect(await (await bob.get('/api/model-account')).json()).toMatchObject({ accounts: [] })
 
   /* the picker only accepts this kind's curated ids */

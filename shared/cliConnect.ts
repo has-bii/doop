@@ -1,5 +1,4 @@
-/* Signing the doop CLI in from a browser (`doop login`, cli/doop/login.ts). The flow, after
-   the editor extension's (shared/editorConnect.ts):
+/* Signing the Doop CLI in from a browser (`doop login`, cli/doop/login.ts):
 
      1. The CLI makes a random `state` and a secret `verifier`, listens on a port of this
         machine's loopback address, and opens CLI_CONNECT_PATH in the browser with the state,

@@ -85,7 +85,6 @@ export async function getAllowance(userId: string): Promise<Allowance> {
     hasOwnAgent(userId),
     usedCount(userId),
     readConnections(userId).catch((): Connections => ({
-      plan: { enabled: false, model: 'default' },
       accounts: [],
       default: undefined,
     })),

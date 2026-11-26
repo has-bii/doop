@@ -1,13 +1,11 @@
 /**
  * The connections a person's composer may send a task to, as
- * `GET /api/agent-runners` lists them: the Claude Plan while it is on, and
- * every model account that is on. `default` is what work carrying no pick
+ * `GET /api/agent-runners` lists each enabled model account. `default` is what work carrying no pick
  * runs on (agentDefaults.ts). The Settings pane gets every account, on or
  * off, through `accountsView`.
  */
 import { AGENT_MODELS, effortFor } from './openaiAgent.ts'
 import { geminiCloudWorkerFor } from './geminiCloudRuns.ts'
-import { localAgentRuns } from './localAgentRuns.ts'
 import { readConnections } from './agentDefaults.ts'
 import {
   accountModelFor,
@@ -20,7 +18,6 @@ import {
 } from './modelAccounts.ts'
 import { customMenu } from './customProviders.ts'
 import { customProvidersEnabled } from './customProviderFetch.ts'
-import { CLAUDE_EFFORT_OPTIONS, CLAUDE_MODELS } from '../shared/localAgent.ts'
 import {
   ANTHROPIC_MODELS,
   DEEPSEEK_MODELS,
@@ -60,18 +57,6 @@ function nameOf(account: ModelAccount): string {
 export async function listRunners(userId: string): Promise<AgentRunners> {
   const connections = await readConnections(userId)
   const runners: AgentRunner[] = []
-  const { plan } = connections
-  if (plan.enabled) {
-    runners.push({
-      provider: 'claude-local',
-      name: RUNNER_NAMES['claude-local'],
-      online: localAgentRuns.online(userId),
-      model: plan.model,
-      ...(plan.effort ? { effort: plan.effort } : {}),
-      models: CLAUDE_MODELS,
-      efforts: CLAUDE_EFFORT_OPTIONS,
-    })
-  }
   for (const account of connections.accounts) {
     if (!account.enabled) continue
     const effort = takesReasoningEffort(account.kind) ? effortFor(account) : undefined

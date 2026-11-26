@@ -129,37 +129,14 @@ const COMPONENT_LAYER_SELECTORS = [
    No type information is loaded, so this run is cheap. */
 export default tseslint.config(
   {
-    ignores: [
-      'dist/',
-      'node_modules/',
-      'desktop/src-tauri/target/',
-      'desktop/src-tauri-chromium/target/',
-      'cli/dist/',
-      'vscode-extension/out/',
-      'vscode-extension/dist/',
-      'public/cli/',
-      'storybook-static/',
-    ],
+    ignores: ['dist/', 'node_modules/', 'cli/dist/', 'public/cli/', 'storybook-static/'],
   },
   {
     files: ['**/*.{js,mjs,cjs}'],
     rules: { 'no-undef': 'error' },
   },
   {
-    files: ['chrome-extension/**/*.js'],
-    languageOptions: {
-      globals: Object.fromEntries(
-        'chrome window document navigator Node Element getComputedStyle HTMLImageElement HTMLInputElement HTMLTextAreaElement TextEncoder'
-          .split(' ')
-          .map((g) => [g, 'readonly']),
-      ),
-    },
-  },
-  {
-    /* repo maintenance scripts, the iOS dev helpers and the desktop release
-       scripts: plain ESM run directly by node or bun, so they get node globals
-       rather than the browser set */
-    files: ['scripts/**/*.{js,mjs}', 'ios/scripts/**/*.{js,mjs}', 'desktop/scripts/**/*.{js,mjs}'],
+    files: ['scripts/**/*.{js,mjs}'],
     languageOptions: {
       globals: Object.fromEntries(
         'process console Buffer URL fetch setTimeout clearTimeout setInterval clearInterval'

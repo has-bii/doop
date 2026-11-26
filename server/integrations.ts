@@ -1,7 +1,6 @@
 import express from 'express'
 import * as meta from './meta.ts'
 import { extensions, OAuthStartError, type OAuthCallbackQuery, type OAuthConnect } from './extensions.ts'
-import { DESKTOP_CONNECT_PATH, isDesktopState, markDesktopState, unmarkDesktopState } from '../shared/desktopConnect.ts'
 
 /**
  * The Integrations page's surface, mounted at /api/integrations (behind the
@@ -91,12 +90,10 @@ async function finishOrExplain(id: string, oauth: OAuthConnect, userId: string, 
 }
 
 for (const [id, oauth] of oauthConnections) {
-  /* `desktop: true` marks the state so the provider's redirect is relayed
-     back to the app instead of finishing in the browser */
   integrationsRouter.post(`/${id}/start`, async (req, res, next) => {
     try {
       const url = await oauth.start(req.user!.id)
-      res.json({ url: req.body?.desktop === true ? markDesktopState(url) : url })
+      res.json({ url })
     } catch (error) {
       const status = startErrorStatus(error)
       if (status === undefined) return next(error)
@@ -107,29 +104,6 @@ for (const [id, oauth] of oauthConnections) {
   integrationsRouter.get(`/${id}/callback`, async (req, res) => {
     res.redirect(await finishOrExplain(id, oauth, req.user!.id, callbackQuery(req.query)))
   })
-
-  /* the desktop app finishing a round trip the system browser relayed to it */
-  integrationsRouter.post(`/${id}/complete`, async (req, res) => {
-    const query = callbackQuery(req.body?.query)
-    if (query.state) query.state = unmarkDesktopState(query.state)
-    res.set('Cache-Control', 'no-store')
-    res.json({ to: await finishOrExplain(id, oauth, req.user!.id, query) })
-  })
-}
-
-/**
- * Mounted ahead of the session gate: a provider redirect whose state was
- * begun in the desktop app goes back to the app untouched (step 2 in
- * shared/desktopConnect.ts). The browser's own session, if any, plays no
- * part — it may well be another account. Anything else falls through to
- * the gated callback above.
- */
-export function relayDesktopCallback(req: express.Request, res: express.Response, next: express.NextFunction) {
-  const provider = req.params.provider ?? ''
-  if (!oauthConnections.has(provider) || !isDesktopState(req.query.state)) return next()
-  const params = new URLSearchParams({ ...callbackQuery(req.query), provider })
-  res.set('Cache-Control', 'no-store')
-  res.redirect(`${DESKTOP_CONNECT_PATH}?${params}`)
 }
 
 /* Each extension's other connect routes mount under its id; success

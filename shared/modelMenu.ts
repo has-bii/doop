@@ -1,7 +1,6 @@
 /**
- * Curated model menus for the BYO providers, shared by server and client the
- * same way CLAUDE_MODELS is (shared/localAgent.ts). Hand-picked rather than
- * fetched from provider catalogs: every entry here has been judged fit for
+ * Curated model menus for BYO providers, shared by server and client.
+ * Rather than using the full provider catalog, every entry is selected for
  * design work, and the `vision` flag is what gates degraded no-screenshot
  * runs, so it must be deliberate, not scraped. Where a provider publishes a
  * catalog (server/modelCatalog.ts) these entries become the recommendations
@@ -318,7 +317,7 @@ export const IMAGE_MODELS: ImageModelOption[] = [
 
 /** One place for "what do we call this account kind" — Settings, meter lines. */
 /** Claude API (a user's Anthropic key): full ids, which the Messages API
- *  wants; the aliases in shared/localAgent.ts are Claude Code's, not the
+ *  wants; Claude Code aliases are not the
  *  API's. The live catalog (server/modelCatalog.ts) adds newer ones. */
 export const ANTHROPIC_MODELS: ModelOption[] = [
   {

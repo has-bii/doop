@@ -1,16 +1,13 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { navigate } from '../App'
 import { useStore } from '../lib/store'
 import { roleByAgentName } from '../../shared/agents'
 import { useRoster } from '../hooks/use-roster'
 import { posthog } from '../lib/posthog'
 import { useT, type PlainMessageKey, type Translate } from '../lib/i18n'
 import { canUseChatGPTPublicEndpoint, CHATGPT_CONNECTION_GUIDE, CHATGPT_PLUGINS_URL } from '../lib/chatgptConnection'
-import { ClaudeDesktopInstall } from './ClaudeDesktopInstall'
-import { canAddToClaudeDesktop, claudeConnectorInstallUrl } from '../lib/claudeConnection'
+import { claudeConnectorInstallUrl } from '../lib/claudeConnection'
 import { CursorInstall } from './CursorInstall'
-import { CodexInstall } from './CodexInstall'
 import { AppIcon, type AppIconBrand } from './ui/brand-mark'
 import { Button } from './ui/button'
 import { ChoiceList, ChoiceRow } from './ui/choice-list'
@@ -20,7 +17,6 @@ import { Dot } from './ui/dot'
 import { CheckIcon, ChevronLeftIcon } from './ui/icons'
 import { Modal, ModalActions, ModalLede, ModalSpacer, ModalTitle } from './ui/modal'
 import { cn } from '@/lib/utils'
-import { isDesktopShell } from '../lib/shell'
 
 /**
  * "Connect AI" is about agents that join the canvas from outside: Claude Code,
@@ -32,7 +28,6 @@ import { isDesktopShell } from '../lib/shell'
 
 type AgentId = 'claude-code' | 'claude' | 'chatgpt' | 'codex' | 'cursor' | 'mcp' | 'headless'
 type View = 'agents' | AgentId
-type ClaudeConnection = 'desktop' | 'web'
 /** how a generic MCP client signs in: a person approves it in a browser, or it sends an agent key */
 type McpConnection = 'browser' | 'key'
 
@@ -124,9 +119,7 @@ interface Step {
 }
 
 interface StepOptions {
-  claudeConnection: ClaudeConnection
   mcpConnection: McpConnection
-  canvasId?: string | undefined
   /** opens Settings → Agent keys, coming back to this canvas */
   openAgentKeys: () => void
 }
@@ -161,7 +154,7 @@ function agentSteps(
   agent: AgentId,
   mcpUrl: string,
   prompt: string,
-  { claudeConnection, mcpConnection, canvasId, openAgentKeys }: StepOptions,
+  { mcpConnection, openAgentKeys }: StepOptions,
 ): { lede: string; steps: Step[] } {
   const jsonConfig = JSON.stringify({ mcpServers: { doop: { type: 'http', url: mcpUrl } } }, null, 2)
   const pointAt: Step = {
@@ -204,26 +197,6 @@ function agentSteps(
         ],
       }
     case 'claude':
-      if (claudeConnection === 'desktop') {
-        return {
-          lede: t('connect.claudeDesktopLede'),
-          steps: [
-            {
-              title: t('connect.claudeDesktopAddTitle'),
-              body: t('connect.claudeDesktopAddBody'),
-              action: <ClaudeDesktopInstall mcpUrl={mcpUrl} />,
-            },
-            {
-              title: t('connect.claudeDesktopConnectTitle'),
-              body: t('connect.claudeDesktopConnectBody'),
-            },
-            {
-              ...pointAt,
-              body: prompt ? t('connect.claudeDesktopPointWithPrompt') : t('connect.claudeDesktopPointNoPrompt'),
-            },
-          ],
-        }
-      }
       if (!claudeConnectorInstallUrl(mcpUrl)) {
         return {
           lede: t('connect.claudePublicLede'),
@@ -341,7 +314,7 @@ function agentSteps(
           {
             title: t('connect.codexAddTitle'),
             body: t('connect.codexAddBody'),
-            action: <CodexInstall mcpUrl={mcpUrl} canvasId={canvasId} />,
+            code: `codex mcp add doop --url ${mcpUrl}`,
           },
           {
             title: t('connect.codexSignInTitle'),
@@ -415,9 +388,6 @@ function AgentSteps({
   const option = agentById(agent)
   const name = agentName(option, t)
   const mcpUrl = `${location.origin}/mcp`
-  const [claudeConnection, setClaudeConnection] = useState<ClaudeConnection>(() =>
-    canAddToClaudeDesktop() || !claudeConnectorInstallUrl(mcpUrl) ? 'desktop' : 'web',
-  )
   /* Deliberately thin: the MCP server ships its own INSTRUCTIONS on connect and the
      rest lives behind get_guide. The only thing this prompt knows that they don't is
      which canvas the human is looking at. */
@@ -425,20 +395,8 @@ function AgentSteps({
     ? `Work on Doop canvas ${canvasId}. Start with get_guide({ topic: "doop-instructions" }) and follow it.`
     : ''
   const [mcpConnection, setMcpConnection] = useState<McpConnection>('browser')
-  /* a browser keeps these steps open beside the new tab; the desktop shell's
-     tabs hold canvases only, and the system browser may not be signed in, so
-     there it goes in place and Settings' back link returns to the canvas */
-  const openAgentKeys = () => {
-    const from = canvasId ? `&from=${encodeURIComponent(`/c/${canvasId}`)}` : ''
-    if (isDesktopShell()) navigate(`/settings?pane=keys${from}`)
-    else window.open('/settings?pane=keys', '_blank', 'noopener')
-  }
-  const { lede, steps } = agentSteps(t, agent, mcpUrl, prompt, {
-    claudeConnection,
-    mcpConnection,
-    canvasId,
-    openAgentKeys,
-  })
+  const openAgentKeys = () => window.open('/settings?pane=keys', '_blank', 'noopener')
+  const { lede, steps } = agentSteps(t, agent, mcpUrl, prompt, { mcpConnection, openAgentKeys })
   return (
     <>
       <div className={body}>
@@ -450,17 +408,6 @@ function AgentSteps({
           </div>
         </div>
 
-        {agent === 'claude' && (
-          <MethodSwitch
-            label={t('connect.claudeMethodAria')}
-            value={claudeConnection}
-            onChange={setClaudeConnection}
-            options={[
-              { id: 'web', label: t('connect.connectOnline') },
-              { id: 'desktop', label: t('connect.desktopApp') },
-            ]}
-          />
-        )}
         {agent === 'mcp' && (
           <MethodSwitch
             label={t('connect.mcpMethodAria')}
@@ -494,7 +441,7 @@ function AgentSteps({
           ))}
         </ol>
 
-        {agent === 'claude' && claudeConnection === 'web' && claudeConnectorInstallUrl(mcpUrl) && (
+        {agent === 'claude' && claudeConnectorInstallUrl(mcpUrl) && (
           <Disclosure label={t('connect.connectionHelp')} className="mt-4 text-label leading-relaxed text-ink-soft">
             <p>
               {t('connect.helpBefore')}

@@ -3,17 +3,11 @@ import { authClient } from '../lib/auth'
 import { authErrorCode, authErrorMessage } from '../lib/authError'
 import { BrandMark } from '../components/ui/brand-mark'
 import { setName } from '../lib/identity'
-import { beginBrowserSignIn, supportsBrowserSignIn } from '../lib/desktop'
-import type { DesktopSignInProvider, ProviderRedirects } from '../lib/desktopAuth'
 import { safeRelativeTarget } from '../lib/safeTarget'
-import { CODEX_SETUP_PATH } from '../lib/codexConnection'
-import { EDITOR_CONNECT_PATH } from '../../shared/editorConnect'
 import { CLI_CONNECT_PATH } from '../../shared/cliConnect'
-import { signupLanding } from '../../shared/firstCanvas'
-import { isDesktopShell } from '../lib/shell'
+import { signupLanding, type SignupMethod } from '../../shared/firstCanvas'
 import { posthog } from '../lib/posthog'
 import { AuthCard, AuthCardText, AuthScreen } from '../components/ui/screen'
-import { ServerSettings } from '../components/ServerSettings'
 import { Button } from '../components/ui/button'
 import { ArrowRightIcon } from '../components/ui/icons'
 import { Input } from '../components/ui/input'
@@ -48,12 +42,7 @@ async function accountExists(email: string): Promise<boolean> {
 }
 
 function interruptedTarget(): string | null {
-  if (
-    location.pathname === '/oauth/consent' ||
-    location.pathname === CODEX_SETUP_PATH ||
-    location.pathname === EDITOR_CONNECT_PATH ||
-    location.pathname === CLI_CONNECT_PATH
-  )
+  if (location.pathname === '/oauth/consent' || location.pathname === CLI_CONNECT_PATH)
     return location.pathname + location.search
   const params = new URLSearchParams(location.search)
   const target = safeRelativeTarget(params.get('redirect_to') || params.get('redirect_uri'))
@@ -87,6 +76,11 @@ const TITLES: Record<AuthMode, PlainMessageKey> = {
 }
 
 /** The redirect knobs shared by better-auth's social and oauth2 sign-ins. */
+interface ProviderRedirects {
+  callbackURL: string
+  newUserCallbackURL: string
+}
+
 interface ProviderStart extends ProviderRedirects {
   errorCallbackURL: string
 }
@@ -121,8 +115,6 @@ const SSO_ERROR_MESSAGES: Record<string, PlainMessageKey> = {
   "email_doesn't_match": 'auth.ssoEmailMismatch',
   email_is_missing: 'auth.ssoEmailMissing',
   email_not_found: 'auth.ssoEmailMissing',
-  /* the desktop shell's browser handoff (src/lib/desktopAuth.ts) came back with a spent or expired token */
-  desktop_handoff: 'auth.ssoDesktopHandoff',
 }
 
 /* A failure inside the IdP round trip (the browser has already left and
@@ -160,7 +152,7 @@ function ssoErrorFromUrl(): SsoError | null {
    shared link it opened or else its first canvas, the same place the email
    signup goes, tagged with the provider so the app can report the signup
    once it lands (App.tsx). */
-function ssoRedirects(provider: DesktopSignInProvider): ProviderRedirects {
+function ssoRedirects(provider: Exclude<SignupMethod, 'email'>): ProviderRedirects {
   const target = interruptedTarget()
   if (target) return { callbackURL: target, newUserCallbackURL: target }
   return {
@@ -177,7 +169,6 @@ interface OidcClientConfig extends LoginPolicy {
   google: boolean
   microsoft: boolean
   github: boolean
-  /** the browser "Sign in with Apple" (the iOS app's native one is appleNative, not shown here) */
   apple: boolean
 }
 
@@ -207,24 +198,16 @@ function useOidcConfig(): OidcClientConfig {
 
 /* Admin → Sign-in can send every signed-out visitor straight to the OIDC
    provider. Not after the provider sent them back with an error (that would
-   loop), not when they asked for the card (?manual=1), and not in the
-   desktop shell, whose sign-in goes through the system browser and should
-   not open one unasked. Read once, at mount: the error code is taken off
+   loop), or when they asked for the card (?manual=1). Read once, at mount:
+   the error code is taken off
    the address bar right after it is shown, and the policy arrives later. */
 function cardWantedByUrl(): boolean {
   return ssoErrorFromUrl() !== null || new URLSearchParams(location.search).has('manual')
 }
 
 function shouldAutoRedirect(config: OidcClientConfig, cardWanted: boolean): boolean {
-  return config.ssoAutoRedirect && config.enabled && !cardWanted && !isDesktopShell()
+  return config.ssoAutoRedirect && config.enabled && !cardWanted
 }
-
-/* Set once the desktop shell has sent a provider sign-in to the system
-   browser. Lives outside the component because the sign-in request makes
-   the auth client re-check the session, App swaps in its pending screen for
-   a moment, and this form remounts with fresh state — the notice would be
-   gone before anyone read it. A page load (the sign-in landing) resets it. */
-let browserSignInNotice: string | null = null
 
 /** `initialMode` opens the form on sign-up or sign-in, for a guest on a
  *  shared canvas who pressed one of the two (src/components/AccessBanner.tsx). */
@@ -247,7 +230,7 @@ export function AuthPage({
     return 'key' in sso ? t(sso.key) : sso.text
   })
   /* informational state (not an error): "check your email" and friends */
-  const [notice, setNotice] = useState<string | null>(browserSignInNotice)
+  const [notice, setNotice] = useState<string | null>(null)
   /* signin failed on an unverified email — offer a resend */
   const [unverified, setUnverified] = useState(false)
   /* set when the error's real fix is the other mode: signin with an unknown
@@ -285,7 +268,7 @@ export function AuthPage({
      immediately, so only the failure to *start* leaves us here to show
      something. */
   async function providerSignIn(
-    provider: DesktopSignInProvider,
+    provider: Exclude<SignupMethod, 'email'>,
     start: (opts: ProviderStart) => Promise<{ error?: { message?: string } | null }>,
   ) {
     setError(null)
@@ -293,19 +276,6 @@ export function AuthPage({
     setBusy(true)
     const startFailed = t('auth.startFailed')
     try {
-      if (isDesktopShell() && supportsBrowserSignIn()) {
-        /* Identity providers refuse embedded webviews, so the desktop shell
-           signs in through the system browser and gets the session handed
-           back over a doop:// link (src/lib/desktopAuth.ts). The browser
-           starts the provider round trip itself, from a doop page. */
-        if (!(await beginBrowserSignIn(provider, ssoRedirects(provider)))) {
-          setError(startFailed)
-          return
-        }
-        browserSignInNotice = t('auth.browserSignInNotice')
-        setNotice(browserSignInNotice)
-        return
-      }
       const res = await start({
         ...ssoRedirects(provider),
         errorCallbackURL: SIGN_IN_PATH + withoutSignInError(location.search),
@@ -449,7 +419,6 @@ export function AuthPage({
 
   return (
     <Screen>
-      {!inSheet && <ServerSettings />}
       <AuthCard inSheet={inSheet} as="form" title={t(TITLES[mode])} onSubmit={submit}>
         {(!inSheet || mode === 'forgot' || mode === 'reset') && (
           <AuthCardText className="mb-2">

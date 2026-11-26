@@ -14,7 +14,6 @@ import { placeComposer } from '../lib/composerPlacement'
 import { isCanvasComment, type CanvasComment } from '../../shared/comments'
 import { elementIdSelector, isElementId } from '../../shared/elementId'
 import { resolveFrameLink } from '../lib/elementLink'
-import { openExternal } from '../lib/desktop'
 import { canvasPages, framePageId } from '../../shared/pages'
 import { FlowOverlay } from './FlowOverlay'
 import { PrototypeOverlay } from './PrototypeOverlay'
@@ -568,7 +567,6 @@ export function Stage({
       if (target.kind === 'web') {
         /* the desktop shell hands it to the system browser (its webview drops
            popups); a browser opens a tab with no way back to this page */
-        if (openExternal(target.url)) return
         /* mail and phone links go to the app the system has for them: a new
            tab would stay behind empty */
         if (/^(mailto|tel):/i.test(target.url)) window.location.href = target.url

@@ -2,8 +2,7 @@ import { env } from './env.ts'
 import { DESCRIBER_ANTHROPIC_MODEL, DESCRIBER_MODELS } from '../shared/modelMenu.ts'
 import { readConnections, usableAccount, type Connections } from './agentDefaults.ts'
 import { geminiCloudRuns, geminiCloudWorkerFor } from './geminiCloudRuns.ts'
-import { localAgentRuns, type LocalHarnessRequest } from './localAgentRuns.ts'
-import { isClaudeEffort, isClaudeModel, type LocalAgentResult } from '../shared/localAgent.ts'
+import type { HarnessRequest, HarnessResult } from './harnessTypes.ts'
 import type { RunnerPick } from '../shared/agentRunner.ts'
 import Anthropic from '@anthropic-ai/sdk'
 import { withFreshToken, accountModelFor, accountVisionFor, accountWithPick, customModelFor } from './modelAccounts.ts'
@@ -68,7 +67,7 @@ export interface AgentModel {
   /** false = the model cannot see images and the run degrades to no visual
    *  review; absent means true (every pre-roster provider has vision) */
   vision?: boolean
-  runHarness?: (req: LocalHarnessRequest) => Promise<LocalAgentResult>
+  runHarness?: (req: HarnessRequest) => Promise<HarnessResult>
   run(req: AgentTurnRequest): Promise<AgentTurnResult>
 }
 
@@ -447,32 +446,12 @@ export async function pickModel(payerId?: string, pick?: RunnerPick): Promise<Ag
   }
   const connections = await readConnections(payerId).catch((err): Connections => {
     console.error('[doop-agent] could not read the connected model accounts', err)
-    return { plan: { enabled: false, model: 'default' }, accounts: [], default: undefined }
+    return { accounts: [], default: undefined }
   })
-  const picked =
-    pick && (pick.provider === 'claude-local' ? connections.plan.enabled : usableAccount(connections, pick.provider))
+  const picked = pick && usableAccount(connections, pick.provider)
   const provider = picked ? pick.provider : connections.default
   /* the pick's model and effort apply only to the connection it named */
   const own = picked ? pick : undefined
-  if (provider === 'claude-local') {
-    /* the Plan never hands its work to another connection while the desktop is away */
-    if (!localAgentRuns.online(payerId)) return null
-    const plan = connections.plan
-    const run = {
-      model: own && isClaudeModel(own.model) ? own.model : plan.model,
-      effort: own && isClaudeEffort(own.effort) ? own.effort : plan.effort,
-    }
-    return {
-      provider: 'claude-local',
-      label: `Claude CLI (${run.model}${run.effort ? `, ${run.effort} effort` : ''})`,
-      userId: payerId,
-      runHarness: (req) => localAgentRuns.start(payerId, run, req),
-      run: () =>
-        Promise.reject(
-          new Error('Repository imports require a server provider. Select your connected account in Settings.'),
-        ),
-    }
-  }
   const account = usableAccount(connections, provider)
   if (account) return byoModel(accountWithPick(account, own))
   return serverTiers[serverProvider()]()

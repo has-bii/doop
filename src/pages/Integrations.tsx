@@ -68,10 +68,7 @@ export function Integrations() {
     if (busy) return
     setBusy(true)
     try {
-      const destination = await connectIntegration('meta', () =>
-        posthog.capture('integration_connect_started', { provider: 'meta' }),
-      )
-      if (destination === 'browser') setBusy(false)
+      await connectIntegration('meta', () => posthog.capture('integration_connect_started', { provider: 'meta' }))
     } catch (error) {
       console.error(error)
       showToast(t('automations.metaStartFailed'))

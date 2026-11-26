@@ -12,8 +12,6 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   source strippable (no parameter properties or enums; `import type` for types).
 - Bun 1.3.10 - pinned via `packageManager` in `package.json`; used as the package manager and
   script runner, not as the server runtime.
-- Rust (stable) - `desktop/src-tauri`, the Tauri desktop shell, and `desktop/src-tauri-chromium`,
-  the same sources built on Chromium (CEF) for the macOS app.
 
 ## 2. Core Frameworks and Libraries
 
@@ -48,7 +46,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   every link the way a browser would take it: a link to a frame of the open canvas moves the camera
   there (`Stage.followFrameLink`), a page link switches to that page, `#id` scrolls the frame's own
   document (`doop:anchor`; a bare `#` to the top), and anything else opens in a new tab (a relative
-  path against Doop's origin; the system browser in the desktop shell), `mailto:` and `tel:` in
+  path against Doop's origin), `mailto:` and `tel:` in
   their app. Never followed: a scheme outside http(s), mailto and tel (`javascript:`, `data:`), and
   a link into this canvas naming a frame or page that is gone or hidden. Only while the chord is
   held does a followable link wear a hand cursor and a brand outline (`useLinkModifier`, the
@@ -137,24 +135,6 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   is checked again when it runs) and `get_canvas` (`customAgents`) read it. Work left for an agent
   that is deleted or off goes to Doop. Routes: `/api/agents` and `/api/agents/builtin`
   (`?workspace=`, members only). Tests: `customAgents.test.ts`, `customAgentsHttp.test.ts`.
-- Editor extension (`vscode-extension/`, `server/editorConnect.ts`, `shared/editorConnect.ts`,
-  `src/pages/EditorConnect.tsx`): Doop in VS Code and its forks, online only. The activity bar lists the account's
-  canvases (MCP `list_canvases` with the extension's agent key), a canvas opens as a webview tab holding the live app
-  in an iframe, the editor's own agent mode gets `/mcp` through `registerMcpServerDefinitionProvider`, and "Connect
-  Coding Agents…" writes the `doop` entry into Claude Code (its CLI, else `~/.claude.json`), Codex (only its own
-  table, every header spelling found, `vscode-extension/src/toml.ts`), Cursor, Gemini CLI and Windsurf configs.
-  Sign-in: `/editor/connect` (signed in, confirm) answers a two-minute code over the editor's deep link
-  (`<scheme>://doop.doop/auth`, only known editor schemes and this extension's authority), and `POST
-/editor/exchange` trades it once for an agent key named after the editor, minted then, so an unfinished sign-in
-  leaves no key. `/editor/whoami` checks a pasted key; `/editor/sign-out` deletes the key. The canvas view signs in
-  with `POST /editor/embed-ticket` (Bearer key, one minute, single use) and `GET /editor/embed`, which only for an
-  iframe (`Sec-Fetch-Dest`) sets the session cookie as `SameSite=None; Secure; Partitioned`, since a webview's iframe
-  is third party and the usual Lax cookie is never sent. Every view of one key shares one session, marked by its
-  `userAgent` (`agentKeys.embedSessionAgent`), which `deleteAgentKey` deletes with the key. The cookie is Secure, so a
-  self-hosted server on plain http (not localhost) cannot sign the view in; the tab says so. Codes and tickets are in
-  memory (one process). Built by `scripts/build-vscode-extension.mjs` (`--vsix` packs it), published on a `vscode-v*`
-  tag by `.github/workflows/vscode-extension.yml`. Tests: `editorConnect.test.ts`, `editorConnectHttp.test.ts`,
-  `vscodeToml.test.ts`.
 - Agent API (`server/agentApi.ts`, mounted at `/api/v1` ahead of the session gate): frames as files over
   HTTP for a process holding an agent key, which is the only credential it takes (a browser session gets 401).
   `GET /frames/:id/html` answers the frame as agents edit it (`?form=rendered`: composed, as it renders),
@@ -169,9 +149,8 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   413 `too_large`. The agent is its account plus the `Doop-Agent` header, the identity an MCP agent of that
   name has. Tested in `tests/agentApi.test.ts`.
 - Doop CLI (`cli/doop.ts`, `cli/doop/`, built to `public/cli/doop.mjs` by `bun run build:cli` and served at
-  `/cli/doop.mjs`; the same bundle is the npm package `@doop-design/cli`, packed into `cli/dist` by
-  `bun run pack:cli` with its own version in `cli/package.json`, released as in
-  [RELEASE.md](RELEASE.md#doop-cli-npm)): Doop from a shell, for coding agents and scripts. Frame HTML goes over the agent API;
+  `/cli/doop.mjs`; `bun run pack:cli` prepares that bundle for local installation,
+  with its own version in `cli/package.json`; see [RELEASE.md](RELEASE.md#cli)): Doop from a shell, for coding agents and scripts. Frame HTML goes over the agent API;
   everything else is plain `tools/call` requests to `/mcp` (no session, no SDK), so it has the MCP tools'
   permissions, transactions and human feedback. One dependency-free file, with an agent key for both.
   - Browser sign-in (`shared/cliConnect.ts`, `server/cliConnect.ts`, `src/pages/CliConnect.tsx`,
@@ -180,9 +159,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
     the person to confirm; `POST /api/cli/connect` answers a two-minute, single-use code as the loopback
     address to go to (`http://127.0.0.1:<port>/callback`, nothing else) or, with `--no-browser`, as the code
     itself to paste. `POST /cli/exchange` trades the code and the verifier for an agent key named `doop CLI on
-<machine>`, minted then (`answerWithKey` in `server/editorConnect.ts`, shared with the editor flow); a wrong
-    verifier spends the code. The flow is the editor extension's with a
-    verifier in place of a deep-link allow-list. The CLI trades the code before it
+<machine>`, minted then in `server/cliConnect.ts`. A wrong verifier spends the code. The CLI trades the code before it
     answers the browser, so the tab says it worked only when it did. With `CI` set it refuses at once, and where
     it gets no loopback port it falls back to pasting. Signing in again replaces a minted key and deletes the
     old one; `doop logout` deletes a key a
@@ -279,9 +256,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   `skillMenu.test.tsx`, `skillsCard.test.tsx`, `agentInstructionsSkills.test.tsx`.
 - GitHub import runners (`server/index.ts` import route, `server/githubRecon.ts`, `shared/agentLaunch.ts`,
   `src/components/RepoAgentGuide.tsx`): the route answers who builds the cards (`runner`): the Doop Agent on a
-  model account; the Claude Plan, whose desktop session gets the cards with `read_repo_files` / `finish_repo_card`
-  harness tools (`runRepoCardsOnHarness`; it waits while the desktop is offline); or, with no Doop Agent but an MCP
-  agent of their own, cards marked `payload.outside` that no resident claims and only that person's agent takes with MCP
+  model account or the person's MCP agent. For the latter, cards are marked `payload.outside`; no resident claims them and only that person's agent takes them with MCP
   `take_repo_cards`, `read_repo_files`, `finish_repo_card` (a REPO IMPORT notice tells it; a delivery runs the
   inline-data rule of every agent write, and a card lands once however often it is delivered; the repo tree is kept
   five minutes per connection, `fetchTreePaths`). With neither, the import
@@ -290,8 +265,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   ChatGPT `?q=`, Cursor `cursor.com/link/prompt`; Codex a terminal command) and shows the cards' progress. Connecting
   a plan and importing again hands waiting cards to the Doop Agent. Repo runs narrate presence only
   (`narrateAgent`), so a failed card never leaves a finished-looking task; a card the person queued that fails while
-  the canvas is open is a toast (`CardFailureNotices`), and repo cards nobody took yet show as waiting in Recent tasks. In a browser, Settings shows a Plan that is
-  on as connected, with the desktop's online state from `/api/agent-runners`. A repo is connected by its GitHub link
+  the canvas is open is a toast (`CardFailureNotices`), and repo cards nobody took yet show as waiting in Recent tasks. A repo is connected by its GitHub link
   (`parseRepoRef` in `shared/githubRepo.ts`: browser links, clone URLs or `owner/repo`; a `/tree/` or `/blob/` link's
   branch is the longest prefix of its path the repo has), connecting a repo the canvas already has on that branch
   gives that connection the new credential, and connecting goes straight on to the screen picker. Tests:
@@ -309,32 +283,9 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   feedback), 50 at a time with `kind`, `q` (searched on the server, account email included) and a
   `before=<at>:<id>` cursor for older pages. They never reach the humans on a canvas. Tests:
   `agentFeedback.test.ts`, `agentFeedbackHttp.test.ts` (separate HTTP requests).
-- Claude Code on the desktop (`shared/localAgent.ts`, `server/localAgent.ts`,
-  `desktop/src-tauri/src/claude.rs`): the model menu is the CLI's aliases (`CLAUDE_MODEL_ALIASES`),
-  which `claude --model` resolves to the newest model the installed CLI knows, plus a pinned
-  `claude-*` id accepted by shape (`isClaudeModel`, mirrored by `valid_model` in the shell before the
-  value becomes an argument); `effort` (`CLAUDE_EFFORTS`, `local_agent_preferences.effort`) rides the
-  job and becomes `--effort`. A pre-alias shell's "Invalid model" is reworded by
-  `localAgentRuns` into an update prompt. Which `claude` runs: the one picked in Settings
-  (`claude_choose_cli`, a native file panel, never a page-supplied path; `cli.json` in the app's
-  data dir), else what the login shell's `command -v claude` names (aliases included) when it is
-  2.1+, else the newest known install. The shell is asked once per launch (`$SHELL -l -i -c`, 5s
-  bound; Refresh asks again) and its `PATH` is given to every CLI process, since a GUI app's
-  `/usr/bin:/bin` PATH lacks the `node` an npm install needs. Shells advertise this with
-  `__DOOP_CLAUDE_CHOOSE__`.
-  A run's outcome is read from Claude Code's closing `result` event (`run_result` in `claude.rs`):
-  `is_error` decides success (an API error still says `subtype: "success"`), the text is `result`,
-  else `errors`, and `error_max_turns` is sent as `limitReached`. The resident (`server/resident.ts`)
-  sets no turn limit on the person's own connection (the shell passes Claude Code no `--max-turns`;
-  older shells clamp the job's `HARNESS_MAX_TURNS` to 80), only `RUN_TIME_LIMIT_MS`, the 30 minutes
-  the relay also gives a run (`expiry` in `server/localAgentRuns.ts` reports it as `limitReached`);
-  runs on Doop's key keep 60 / 80 turns. A run stopped at a limit is judged by its work as a capped
-  API run is, and the resident puts any other failure's own
-  words on the card (`crashReason` in `server/runFailure.ts`): the CLI's text, or an error the model
-  call itself threw on the person's own connection, never one of ours or a server-tier one. A
-  failure the relay words itself (`fromDoop`: the desktop went away, a worker is down) is shown as it
-  is. A shell from before `limitReached` is read by its fallback text (`shellResult`).
-  Tests: `runFailure.test.ts`, `result_event_reads_is_error_and_errors` in `claude.rs`.
+- Resident failures (`server/runFailure.ts`): the card can show the model's own error for user-connected providers.
+  The Gemini worker's `limitReached` result is judged by the same work checks as a capped API run.
+  Tests: `runFailure.test.ts`, `residentChecks.test.ts`.
 - Checked work (`server/changeChecks.ts`, its header has the rules): a resident run on a card must have
   looked at what it changed before it finishes. Tests: `residentChecks.test.ts`.
 - Model menus (`server/modelCatalog.ts`, `GET /api/model-account/models`): the connected
@@ -395,24 +346,21 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   `imageDescriptionsCard.test.tsx`.
 - Connections and the default (`server/agentDefaults.ts`, `server/modelAccounts.ts`): a person can
   connect every provider at once, one `model_accounts` row per user and kind (composite key and an
-  `enabled` flag, migration 0046), plus the Claude Plan on their desktop (`local_agent_preferences`,
-  whose `enabled` is the Plan's on/off). Settings → Doop Agent (`ConnectionTable.tsx`) is grouped
+  `enabled` flag, migration 0046). Settings → Doop Agent (`ConnectionTable.tsx`) is grouped
   lists: "Connected" (provider tile, name with a Default or Off badge, a short line, then the model
   dropdown with the effort as a `StepSlider`, the on/off switch and a "…" menu: Make default,
-  Replace key (a modal) or Claude Code settings (a modal: which CLI, a pinned model), Disconnect),
+  Replace key (a modal), Disconnect),
   "Add an agent" (every provider not connected, each with Connect; the one being connected shows
   its key field or sign-in under it) and "Image model" (`ImageModelCard.tsx`, a pickable list);
   `agent_defaults`
   stores the marked provider (`PUT /api/agent-runners/default`, connected and on only).
-  `resolveDefault` passes over a mark on a connection that is gone or off, then falls back to the
-  Plan while on, then the account
-  connected first that is on. Account routes are per kind (`/api/model-account/:kind` takes
+  `resolveDefault` skips disabled, missing, and retired connections, then falls back to the first enabled account. Account routes are per kind (`/api/model-account/:kind` takes
   `PATCH` and `DELETE`; `GET /api/model-account/models?kind=`) and every one answers with
   the whole view (`accountsView`: every account on or off, the default, the menus). The meter
   counts any connection that is on and names the default; image generation uses the enabled
   account matching the image provider (ChatGPT before an OpenAI key; the "GPT Image API" models (2.6, 2.5, chatgpt-image-latest, 1.5, 1 Mini) run on an OpenAI key only, through the Image API `/v1/images/generations`, since the ChatGPT backend ignores the image model id), server keys only for
   someone who connected none (switching every account off does not count). Tests: `anthropicAccount.test.ts` (end to end), `defaultRouting.test.ts`,
-  `agentRunners.test.ts`, `chatgptProviderSwitch.test.tsx`, `localClaudeConnection.test.tsx`.
+  `agentRunners.test.ts`, `chatgptProviderSwitch.test.tsx`.
 - Which connection runs a task (`shared/agentRunner.ts`, `server/agentRunners.ts`):
   `GET /api/agent-runners` lists every connection that is on, with its menus, plus `default`.
   The composer's `ModelPicker` offers each one and its models; the pick is this browser's
@@ -486,13 +434,6 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   with posthog-js: every export and Copy as PNG through `src/lib/exportEvents.ts` (`frames_exported`
   with `source` and `target`, `png_copied`), `prototype_played`, `prototype_interactions_saved`,
   `text_formatted`, `svg_imported`, `pdf_imported`.
-- Which client: web events carry posthog-js's `$os`; the desktop shell registers `desktop_app`,
-  `desktop_app_platform` (`macos` / `windows` / `linux`) and `desktop_app_version` on every event
-  (`src/lib/posthog.ts`); the iOS app sends its own through posthog-ios (`ios/Doop/Analytics.swift`,
-  `$lib = posthog-ios`, `ios_app: true`, named `$screen`s), with the token from the public
-  `GET /api/analytics-config` (`analyticsConfig` in `server/analytics.ts`: `VITE_POSTHOG_KEY`, else
-  `POSTHOG_KEY`, else null and the app sends nothing) and through that server's `/relay`.
-  `$os = iOS` without `$lib = posthog-ios` is mobile Safari. Tests: `analyticsConfig.test.ts`.
 - `ws` 8.18.0 - WebSocket server for realtime multiplayer (cursors, presence, frame edits,
   activity feed) over one room per canvas.
 - Storybook import (`.context/specs/storybook-import.md`, an extension: `server/storybook/`,
@@ -533,7 +474,7 @@ server/index.ts` in prod. `erasableSyntaxOnly` and `verbatimModuleSyntax` in tsc
   first section's screenshot already has its fonts and tokens),
   and `FrameView`'s save path runs it too, so a family picked from the Design panel's "Custom
   fonts" group renders at once. Every renderer that reads frame HTML (screenshots, PDF
-  export, iOS) gets the font that way. Agents see the library as `fonts` plus a note in
+  export) gets the font that way. Agents see the library as `fonts` plus a note in
   `get_canvas` and as a system block in the resident agent (`libraryBrief`): name the family,
   never load it from Google Fonts. Tests: `fonts.test.ts` (a real WOFF2 in `tests/fixtures/fonts`), `fontLibrary.test.ts`,
   `fontLibraryRace.test.ts`, `fontFrameWrites.test.ts` (faces on create, stream end and idle; an idle close sends viewers the
@@ -627,7 +568,7 @@ themes, components })` puts them in (component blocks at the end of the head, to
   `useComposedFrame` / `composeFrame` output, re-posted when the tokens or a used component's
   rules change (no `frame:updated` involved), and what the runtime serializes back is stripped
   before the store, undo history or `api.updateFrame` see it. Every other client
-  (the native apps, a tab on an older bundle, a script) is sent composed frames in `init`,
+  (a tab on an older bundle or a script) is sent composed frames in `init`,
   `page:frames`, `frame:created` / `frame:updated` and REST answers (`withComposedFrames`), and a
   `frame:updated` for each frame a `tokens` or `component` message restyled
   (`server/legacyFrames.ts`: each connection keeps a key of `composeFrame(...).shared` per frame
@@ -656,16 +597,6 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   Self-hosted instances without outbound internet render roster fonts as their generic in
   exports. Tests: `webFonts.test.ts`, the hosted case in `fontFrameWrites.test.ts`, the font pick in
   `elementPanelBrowser.test.ts`.
-- Fonts from this computer (`src/lib/localFonts.ts`, `desktop/src-tauri/src/fonts.rs`): in the
-  desktop shell the font library card has "Add from this computer" (shells advertise it with
-  `__DOOP_LOCAL_FONTS__`). `fonts_choose_local` opens the native file panel in the platform's
-  fonts folder (the person's own first) and remembers the picks; `fonts_read_local` hands the
-  page one picked file's bytes once, by that path and no other, and the page uploads it through
-  the ordinary `POST /api/fonts`, so a local font becomes a library font rather than a
-  device-only reference. Collections (`.ttc`, `.dfont`) and files over 10 MB are left out by
-  name. A confirm dialog before the upload says the fonts are shared with the library and that
-  OS fonts are often licensed for one person; Doop checks no licences (Figma's posture for shared
-  fonts). Tests: the Rust unit tests in `fonts.rs`, `localFonts.test.ts`.
 - Profile photos (`shared/avatar.ts`, `server/avatars.ts`): Settings → Your account → Photo uploads a
   PNG/JPG/WebP/GIF under 2 MB as raw bytes to `POST /api/me/avatar`, which stores it as an ordinary
   immutable `/a/` asset and points better-auth's `user.image` at it; `DELETE /api/me/avatar` puts the
@@ -969,7 +900,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   undo brings back the real design); `copyFrames` copies nothing while one's page is on its way, the Inspector's
   HTML field is read-only and empty until then, and `api.updateFrame` refuses HTML for a frame whose page is
   not ready, so a blank or stale copy is never saved.
-  A join without `pagesOnDemand` (the native apps, a tab on an older bundle) is sent the whole canvas and every
+  A join without `pagesOnDemand` (for example, a tab on an older bundle) is sent the whole canvas and every
   frame's HTML, and pins every page while it is in the room. Tests: `pageLoadingHttp.test.ts`,
   `pageLoadingBrowser.test.ts` (fixture `tests/fixtures/pageLoading.html`, the room played by the test), `pageWaits.test.ts`, `deletePageLoading.test.ts`,
   `inspectorPageLoading.test.tsx`.
@@ -998,7 +929,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   since the iframe box snaps to whole pixels and only a whole k keeps every design size exact.
   Elsewhere (`FRAME_DOCUMENTS_TAKE_ZOOM_AS_DENSITY` false) each `FrameView` iframe undoes k (`zoom: 1/k`, `scale(k)`); `src/lib/layoutZoom.ts` snaps k to a
   float32 whose inverse multiplies back to exactly 1, since engines multiply zoom in float32.
-  WebKit (Safari, the Linux desktop app) rasterizes a composited layer at its CSS size, so a transform-only
+  WebKit (Safari) rasterizes a composited layer at its CSS size, so a transform-only
   scale went soft past 100%. Both engines tile what is on screen, so backing memory follows the
   viewport, not k. From 300% a 1px pixel grid fades in over the frames (full at 500%): the
   Stage draws it over the bare paper, under the world, and each frame draws its own over its
@@ -1591,7 +1522,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `data-doop-action` (or the JSON `data-doop-interactions`) attributes in frame HTML, parsed by
   `shared/prototype.ts`, whose parser the frame runtime bundles too (`src/frame-runtime/proto.ts`). `PrototypePlayer.tsx`
   (Play, and the full-page `/c/<id>/proto`) runs them with Web Animations transitions, under the
-  desktop tab strip (`--app-inset`), its controls in a bar above the screens (never over the design), scaled by the viewer's pick (actual size, responsive, fit width,
+  account impersonation banner (`--app-inset`), its controls in a bar above the screens (never over the design), scaled by the viewer's pick (actual size, responsive, fit width,
   fit, fill; `screenLayout`, remembered under `doop:proto-scaling`; Fit, the default, only ever
   shrinks, as Figma's "Fit width and height" does, so a phone screen on a big monitor stays at its
   design size, while Fit width and Fill still enlarge); the
@@ -1603,8 +1534,8 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 ## 5. Security and Secrets
 
 - better-auth 1.6.26 - authentication: email/password, generic OIDC/SSO, and Google / Microsoft /
-  GitHub / Apple sign-in (social providers, `GOOGLE_*` / `MICROSOFT_*` / `GITHUB_*` / `APPLE_*` client pairs; the iOS app
-  signs in with Apple natively against `APPLE_APP_BUNDLE_IDENTIFIER`). Configuration and secrets
+  GitHub / Apple sign-in (social providers, `GOOGLE_*` / `MICROSOFT_*` / `GITHUB_*` / `APPLE_*` client pairs).
+  Configuration and secrets
   (`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, provider client IDs/secrets) come from the
   environment (`.env`, documented in `.env.example`); never committed.
 
@@ -1615,7 +1546,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   active; dev and tests use a built-in key, unset in production stores plaintext and warns). After
   boot `resealSecrets` (`server/secretBackfill.ts`) seals legacy plaintext and re-seals rows under
   a rotated-out key. Never filter on a sealed column; each write uses a fresh IV. better-auth seals
-  social sign-in tokens itself (`account.encryptOAuthTokens`). Sync-key secrets, APNs tokens and
+  social sign-in tokens itself (`account.encryptOAuthTokens`). Sync-key secrets and
   MCP OAuth tokens stay plaintext (looked up by value). Tests: `secretBox.test.ts`.
 
 - Reading a failed auth call (`src/lib/authError.ts`): only our own API sends a string
@@ -1629,7 +1560,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `authFormBrowser.test.ts` (the real form in Chromium, against that exact edge body).
 
 - Account deletion: Settings → Your account ends with a Delete account card
-  (`src/components/DeleteAccount.tsx`) and the iOS app has the same action; both call better-auth's
+  (`src/components/DeleteAccount.tsx`), which calls better-auth's
   `POST /api/auth/delete-user`, with the password when the account has one (`list-accounts` shows a
   `credential` provider), else on a fresh session. The `beforeDelete` hook
   (`server/accountDeletion.ts`) deletes canvases only that user could reach and leaves the rest.
@@ -1640,7 +1571,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   the `/api/auth/*` mount refuses `sign-up/email` with `SIGNUP_DISABLED`; existing accounts still
   sign in, provider sign-ups are untouched), whether signed-out visitors go straight to the OIDC
   provider (`AuthPage` starts the round trip on mount; never after a provider error, under
-  `?manual=1`, or in the desktop shell), and a default workspace every new account joins as a member
+  `?manual=1`), and a default workspace every new account joins as a member
   (`joinDefaultWorkspace`, in the user-create hook, or on verification when SMTP is on, like
   invites). One row in `instance_settings` (migration 0050), read into memory at boot;
   `GET /api/oidc-config` adds the public half as `emailPasswordSignup` / `ssoAutoRedirect`;
@@ -1710,23 +1641,14 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 ## 8. CI/CD and Delivery
 
 - GitHub Actions:
-  - Runners: Blacksmith (`doop-design` org, app at app.blacksmith.sh). CI on
-    `blacksmith-4vcpu-ubuntu-2404` (the trivial gates on 2 vCPU), the macOS desktop, iOS and Android
-    builds on `blacksmith-12vcpu-macos-*`, the Linux desktop build on `blacksmith-4vcpu-ubuntu-2204`.
-    Windows builds, `cla.yml`, `release-please.yml` and the desktop `release` job stay on GitHub's
-    runners (Blacksmith Windows is in beta; the rest are seconds long). `actions/cache` and the
-    setup actions' caches go to Blacksmith's cache transparently; no `useblacksmith/*` actions.
+  - Web CI uses GitHub-hosted `ubuntu-24.04` runners.
   - `.github/workflows/ci.yml` - gates `typecheck`, `lint` + `format:check` + `doc-lint`, `build`
     and `test` (four vitest shards) as parallel jobs on push to `main` and on PRs, cancelling
     superseded PR runs; a separate job lints the PR title with commitlint (PRs land on
     `main` as a squash, so the PR title becomes the commit subject).
   - `.github/workflows/cla.yml` - CLA check (this is an AGPL-3.0 project with CLA-based
     contribution).
-  - `.github/workflows/publish-cli.yml` - publishes the doop CLI to npm as `@doop-design/cli` on a `cli-v*` tag
-    ([RELEASE.md](RELEASE.md#doop-cli-npm)).
-  - `.github/workflows/desktop.yml` / `desktop-release.yml` - Tauri desktop app CI and installer
-    release (tag `desktop-v*`, universal macOS DMG, Windows NSIS, Linux AppImage/.deb/.rpm,
-    optional Apple signing/notarization).
+  - `.github/workflows/release-please.yml` - tags and release notes for the web app ([RELEASE.md](RELEASE.md)).
 
 ## 9. Infrastructure and Deployment
 
@@ -1757,7 +1679,6 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 - React 18.3.1 + Vite 8 - SPA, entry at `index.html`.
 - Tailwind CSS 4.3.3 (`@tailwindcss/vite` 4.3.3) - styling; `tw-animate-css` 1.4.0 for animation
   utilities. Design tokens in `src/styles.css` (see `.context/DESIGN.md`).
-- Tauri 2.9.0 (`@tauri-apps/cli`, `desktop/src-tauri`) - desktop app wrapper around the web build.
 - Frame runtime (`src/frame-runtime/`): the script every frame iframe runs (morphing posted HTML in,
   hit testing, text editing, styles, the key relay, prototype triggers), written as TypeScript modules
   and type-checked and linted with the rest of `src/`. `vitePlugin.ts` (registered in `vite.config.ts`,
@@ -1771,16 +1692,6 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
   `timers.ts`. The dev server rebuilds the script when one of its sources changes. Tests:
   `frameRuntimeBuild.test.ts`, `frameRuntimeCss.test.ts` and the `*Browser.test.ts` files that drive
   frames.
-- Chromium shell (the macOS app): `desktop/src-tauri-chromium` builds the same sources (its
-  `[[bin]]` and build script point into `desktop/src-tauri`) on Tauri 3.0.0-alpha.5 with
-  `tauri-runtime-cef` 3.0.0-alpha.6 (CEF 154, Chromium 154), so frame iframes render out of the
-  editor's process. Same name, bundle id and executable as the WebKit app it replaces, so the
-  WebKit app updates into it. Linking the CEF runtime makes `build.rs` set `cfg(chromium)`, which
-  selects the runtime in `main()`, keeps the profile in `Application Support/design.doop.desktop/cef`
-  (`cef-dev` for debug builds) and, on the first launch, moves the WebKit app's cookies and
-  localStorage over (`src/webkit_migration.rs`, read in-process through WebKit's own API); menu
-  types go through `ShellRuntime`. Run it with `bun run dev:chromium` or `build:chromium` in
-  `desktop/` (Tauri 3 CLI, needs cmake + ninja); see `desktop/README.md`.
 - Interface language (`src/lib/i18n/`, no library): English (`en/`, the source catalog, one
   `as const` namespace per area) and Brazilian Portuguese (`pt-BR/`, typed `Catalog`, so a missing
   key fails typecheck). Components call `useT()` and `t('namespace.key', vars)`; `{name}`
@@ -1827,7 +1738,7 @@ data-doop-webfonts>` for the roster families the frame names and does not load i
 ## OSS integration scope
 
 The integration registries currently register Linear only. Canvas imports offer websites, live-app
-sync and GitHub repositories; frame exports offer PNG/JPG with progress feedback and desktop saving.
+sync and GitHub repositories; frame exports offer PNG/JPG with progress feedback.
 Figma, Canva and PSD are deferred. Migration 0019 is reserved for the deferred Figma integration;
 the OSS journal skips it while retaining the shared migration tags and timestamps for 0020–0022.
 Gemini cloud workers remain an operator-managed, opt-in pilot; see `docs/gemini-cloud-pilot.md`.
@@ -1835,4 +1746,4 @@ Gemini cloud workers remain an operator-managed, opt-in pilot; see `docs/gemini-
 The shared font library serves public font assets with CORS so sandboxed frames can load them.
 Migrations 0040 (agent feedback) and 0041 (custom fonts) retain their shared timestamps; their OSS
 snapshots omit the deferred Figma `integrations.refresh_token` column, as does the credential
-encryption backfill. Desktop downloads use the platform-neutral `https://doop.design/download` page.
+encryption backfill.

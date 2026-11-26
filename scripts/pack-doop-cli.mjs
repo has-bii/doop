@@ -2,14 +2,8 @@ import { copyFile, mkdir, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { bundleCli, cliManifest } from './doop-cli-bundle.mjs'
 
-/* The doop CLI as the npm package `@doop-design/cli`, written to cli/dist: the one-file bundle
-   (the same build Doop serves at /cli/doop.mjs), its manifest (cli/package.json) and its
-   README. Published by .github/workflows/publish-cli.yml; see .context/RELEASE.md.
-
-   The manifest's `repository.url` is the repository the package is published from. npm's
-   trusted publishing refuses a package whose `repository.url` is not the repository of the
-   workflow that publishes it, so it names the one that runs publish-cli.yml: change both
-   together. */
+/* Prepare an npm-compatible package in cli/dist for local use. It contains
+   the same bundle the web app serves at /cli/doop.mjs. */
 const root = new URL('../', import.meta.url)
 const out = new URL('cli/dist/', root)
 const { name, version } = await cliManifest()

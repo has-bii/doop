@@ -2,7 +2,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { Agent, fetch } from 'undici'
 import { GEMINI_CLOUD_TIMEOUT_MS, geminiCloudResultSchema, httpOrigin } from '../shared/geminiCloud.ts'
-import type { LocalHarnessRequest } from './localAgentRuns.ts'
+import type { HarnessRequest } from './harnessTypes.ts'
 
 const workerSchema = z.object({ url: z.string().transform(httpOrigin), token: z.string().min(32) })
 export type GeminiCloudWorker = z.infer<typeof workerSchema>
@@ -40,7 +40,7 @@ export function matchesSecret(actual: string, expected: string): boolean {
 interface Run {
   userId: string
   token: string
-  request: LocalHarnessRequest
+  request: HarnessRequest
   expiresAt: number
   active: boolean
   tail: Promise<unknown>
@@ -54,7 +54,7 @@ export class GeminiCloudRuns {
     return run?.active && run.expiresAt > Date.now() && matchesSecret(token, run.token) ? run : undefined
   }
 
-  async start(userId: string, worker: GeminiCloudWorker, request: LocalHarnessRequest) {
+  async start(userId: string, worker: GeminiCloudWorker, request: HarnessRequest) {
     const id = randomUUID()
     const run: Run = {
       userId,

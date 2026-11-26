@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import { openCanvasTab } from '../lib/desktop'
 import { useT } from '../lib/i18n'
 import { navigate } from '../lib/navigate'
 import { timeAgo } from '../lib/time'
@@ -41,8 +40,8 @@ export function WorkspaceLibraries({
 
   /* another workspace's answer is not this one's */
   const libraries = loaded?.workspaceId === workspaceId ? loaded.libraries : null
-  const open = (id: string, name: string) => {
-    if (!openCanvasTab(id, name)) navigate(`/c/${id}`)
+  const open = (id: string) => {
+    navigate(`/c/${id}`)
   }
 
   return (
@@ -81,7 +80,7 @@ export function WorkspaceLibraries({
                     onNotice={onToast}
                   />
                 )}
-                <Button size="sm" onClick={() => open(library.id, library.name)} data-library-open>
+                <Button size="sm" onClick={() => open(library.id)} data-library-open>
                   {t('workspace.librariesOpen')}
                 </Button>
               </span>
